@@ -1,0 +1,195 @@
+<ion-header [translucent]="true">
+  <ion-toolbar color="primary">
+    <ion-title>
+      <ion-icon name="list-outline" class="title-icon"></ion-icon>
+      To-Do List
+    </ion-title>
+    <ion-badge slot="end" color="light" class="header-badge">
+      {{ pendingCount }} pendientes
+    </ion-badge>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true" class="ion-padding main-content">
+  <!-- Cabecera condensada para iOS -->
+  <ion-header collapse="condense">
+    <ion-toolbar>
+      <ion-title size="large">To-Do List</ion-title>
+    </ion-toolbar>
+  </ion-header>
+
+  <!-- Formulario para Registrar Nueva Tarea (Requisito Unidad 1) -->
+  <ion-card class="form-card">
+    <ion-card-header>
+      <ion-card-title class="card-title">
+        <ion-icon name="add-outline" color="primary"></ion-icon>
+        Nueva Tarea
+      </ion-card-title>
+    </ion-card-header>
+
+    <ion-card-content>
+      <!-- Campo Título con ion-input -->
+      <ion-item lines="inset" class="form-item">
+        <ion-input
+          label="Título de la tarea"
+          labelPlacement="stacked"
+          placeholder="Ej: Instalar Ionic CLI y dependencias"
+          [(ngModel)]="newTitle"
+          (keyup.enter)="addTask()"
+          required
+        ></ion-input>
+      </ion-item>
+
+      <!-- Campo Descripción con ion-input -->
+      <ion-item lines="inset" class="form-item">
+        <ion-input
+          label="Descripción detallada"
+          labelPlacement="stacked"
+          placeholder="Ej: Completar la configuración del proyecto para la evaluación"
+          [(ngModel)]="newDescription"
+          (keyup.enter)="addTask()"
+        ></ion-input>
+      </ion-item>
+
+      <!-- Botón para Guardar Tarea con ion-button -->
+      <ion-button
+        expand="block"
+        color="primary"
+        class="save-btn ion-margin-top"
+        (click)="addTask()"
+      >
+        <ion-icon slot="start" name="save-outline"></ion-icon>
+        Guardar Tarea
+      </ion-button>
+    </ion-card-content>
+  </ion-card>
+
+  <!-- Sección de Lista de Tareas (Requisito Unidad 1) -->
+  <div class="list-section-header">
+    <h3>
+      Mis Tareas
+      <span class="task-counter">({{ tasks.length }})</span>
+    </h3>
+    <div class="status-summary">
+      <ion-badge color="warning">{{ pendingCount }} Pendientes</ion-badge>
+      <ion-badge color="success">{{ completedCount }} Listas</ion-badge>
+    </div>
+  </div>
+
+  <!-- Estado Vacío cuando no hay tareas -->
+  <div *ngIf="tasks.length === 0" class="empty-state">
+    <ion-icon name="clipboard-outline" class="empty-icon"></ion-icon>
+    <h4>No hay tareas pendientes</h4>
+    <p>Agrega tu primera tarea usando el formulario superior.</p>
+  </div>
+
+  <!-- Lista de Tareas con ion-list e ion-item -->
+  <ion-list *ngIf="tasks.length > 0" class="task-list">
+    <ion-item
+      *ngFor="let task of tasks"
+      class="task-item"
+      [class.completed]="task.completed"
+      lines="full"
+    >
+      <!-- Checkbox para marcar estado completado -->
+      <ion-checkbox
+        slot="start"
+        [checked]="task.completed"
+        (ionChange)="toggleComplete(task)"
+        color="success"
+        aria-label="Marcar como completada"
+      ></ion-checkbox>
+
+      <!-- Información de la Tarea: Título y Descripción -->
+      <ion-label class="task-label">
+        <h2 class="task-title" [class.task-done]="task.completed">
+          {{ task.title }}
+        </h2>
+        <p class="task-description">
+          {{ task.description || 'Sin descripción adicional.' }}
+        </p>
+        <ion-note class="task-date">
+          <ion-icon name="time-outline"></ion-icon>
+          {{ task.createdAt | date:'short' }}
+        </ion-note>
+      </ion-label>
+
+      <!-- Botón para Editar Tarea -->
+      <ion-button
+        slot="end"
+        fill="clear"
+        color="secondary"
+        (click)="openEditModal(task)"
+        title="Editar tarea"
+      >
+        <ion-icon slot="icon-only" name="create-outline"></ion-icon>
+      </ion-button>
+
+      <!-- Botón para Eliminar Tarea (Requisito Unidad 1) -->
+      <ion-button
+        slot="end"
+        fill="clear"
+        color="danger"
+        (click)="confirmDelete(task)"
+        title="Eliminar tarea"
+      >
+        <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+      </ion-button>
+    </ion-item>
+  </ion-list>
+
+  <!-- Modal de Edición de Tarea (Requisito Editar Tareas) -->
+  <ion-modal [isOpen]="isEditModalOpen" (didDismiss)="closeEditModal()">
+    <ng-template>
+      <ion-header>
+        <ion-toolbar color="secondary">
+          <ion-title>Editar Tarea</ion-title>
+          <ion-buttons slot="end">
+            <ion-button (click)="closeEditModal()">
+              <ion-icon slot="icon-only" name="close-outline"></ion-icon>
+            </ion-button>
+          </ion-buttons>
+        </ion-toolbar>
+      </ion-header>
+
+      <ion-content class="ion-padding">
+        <ion-item lines="inset" class="form-item ion-margin-bottom">
+          <ion-input
+            label="Título de la tarea"
+            labelPlacement="stacked"
+            [(ngModel)]="editTitle"
+            required
+          ></ion-input>
+        </ion-item>
+
+        <ion-item lines="inset" class="form-item ion-margin-bottom">
+          <ion-input
+            label="Descripción detallada"
+            labelPlacement="stacked"
+            [(ngModel)]="editDescription"
+          ></ion-input>
+        </ion-item>
+
+        <ion-button
+          expand="block"
+          color="secondary"
+          class="ion-margin-top"
+          (click)="saveEdit()"
+        >
+          <ion-icon slot="start" name="save-outline"></ion-icon>
+          Guardar Cambios
+        </ion-button>
+
+        <ion-button
+          expand="block"
+          fill="outline"
+          color="medium"
+          class="ion-margin-top"
+          (click)="closeEditModal()"
+        >
+          Cancelar
+        </ion-button>
+      </ion-content>
+    </ng-template>
+  </ion-modal>
+</ion-content>
