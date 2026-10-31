@@ -1,10 +1,12 @@
 <ion-header [translucent]="true">
   <ion-toolbar color="primary">
+    <div slot="start" class="toolbar-brand">
+      <img src="assets/logo.png" alt="Logo IP San Sebastián" class="header-logo" />
+    </div>
     <ion-title>
-      <ion-icon name="list-outline" class="title-icon"></ion-icon>
       To-Do List
     </ion-title>
-    <ion-badge slot="end" color="light" class="header-badge">
+    <ion-badge slot="end" color="secondary" class="header-badge">
       {{ pendingCount }} pendientes
     </ion-badge>
   </ion-toolbar>
@@ -18,11 +20,17 @@
     </ion-toolbar>
   </ion-header>
 
+  <!-- Banner Institucional Superior -->
+  <div class="institution-banner">
+    <span class="inst-name">INSTITUTO PROFESIONAL SAN SEBASTIÁN</span>
+    <span class="inst-course">Desarrollo de Aplicaciones Móviles</span>
+  </div>
+
   <!-- Formulario para Registrar Nueva Tarea (Requisito Unidad 1) -->
   <ion-card class="form-card">
     <ion-card-header>
       <ion-card-title class="card-title">
-        <ion-icon name="add-outline" color="primary"></ion-icon>
+        <ion-icon name="add-outline" color="secondary"></ion-icon>
         Nueva Tarea
       </ion-card-title>
     </ion-card-header>
@@ -118,7 +126,7 @@
       <ion-button
         slot="end"
         fill="clear"
-        color="secondary"
+        color="primary"
         (click)="openEditModal(task)"
         title="Editar tarea"
       >
@@ -142,7 +150,7 @@
   <ion-modal [isOpen]="isEditModalOpen" (didDismiss)="closeEditModal()">
     <ng-template>
       <ion-header>
-        <ion-toolbar color="secondary">
+        <ion-toolbar color="primary">
           <ion-title>Editar Tarea</ion-title>
           <ion-buttons slot="end">
             <ion-button (click)="closeEditModal()">
@@ -152,7 +160,7 @@
         </ion-toolbar>
       </ion-header>
 
-      <ion-content class="ion-padding">
+      <ion-content class="ion-padding modal-content">
         <ion-item lines="inset" class="form-item ion-margin-bottom">
           <ion-input
             label="Título de la tarea"
@@ -173,7 +181,7 @@
         <ion-button
           expand="block"
           color="secondary"
-          class="ion-margin-top"
+          class="ion-margin-top save-modal-btn"
           (click)="saveEdit()"
         >
           <ion-icon slot="start" name="save-outline"></ion-icon>
@@ -183,7 +191,7 @@
         <ion-button
           expand="block"
           fill="outline"
-          color="medium"
+          color="primary"
           class="ion-margin-top"
           (click)="closeEditModal()"
         >

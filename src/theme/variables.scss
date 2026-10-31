@@ -1,2 +1,60 @@
-// For information on how to create your own theme, please refer to:
-// https://ionicframework.com/docs/theming/
+// Institutional Theme - Instituto Profesional San Sebastián
+// Primary: #0E2B40 (Azul Marino Institucional)
+// Secondary: #D0B57C (Dorado / Oro Institucional)
+// Background: #FFFFFF (Fondo Blanco)
+
+:root {
+  /** Primary - Azul Institucional San Sebastián **/
+  --ion-color-primary: #0E2B40;
+  --ion-color-primary-rgb: 14, 43, 64;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #0c2638;
+  --ion-color-primary-tint: #264053;
+
+  /** Secondary - Dorado Institucional San Sebastián **/
+  --ion-color-secondary: #D0B57C;
+  --ion-color-secondary-rgb: 208, 181, 124;
+  --ion-color-secondary-contrast: #0E2B40;
+  --ion-color-secondary-contrast-rgb: 14, 43, 64;
+  --ion-color-secondary-shade: #b79f6d;
+  --ion-color-secondary-tint: #d5bc89;
+
+  /** Tertiary **/
+  --ion-color-tertiary: #1b4965;
+  --ion-color-tertiary-rgb: 27, 73, 101;
+  --ion-color-tertiary-contrast: #ffffff;
+  --ion-color-tertiary-contrast-rgb: 255, 255, 255;
+  --ion-color-tertiary-shade: #184059;
+  --ion-color-tertiary-tint: #325b74;
+
+  /** Success **/
+  --ion-color-success: #2dd36f;
+  --ion-color-success-rgb: 45, 211, 111;
+  --ion-color-success-contrast: #ffffff;
+  --ion-color-success-contrast-rgb: 255, 255, 255;
+  --ion-color-success-shade: #28ba62;
+  --ion-color-success-tint: #42d77d;
+
+  /** Warning **/
+  --ion-color-warning: #e09f3e;
+  --ion-color-warning-rgb: 224, 159, 62;
+  --ion-color-warning-contrast: #ffffff;
+  --ion-color-warning-contrast-rgb: 255, 255, 255;
+  --ion-color-warning-shade: #c58c37;
+  --ion-color-warning-tint: #e3a951;
+
+  /** Danger **/
+  --ion-color-danger: #eb445a;
+  --ion-color-danger-rgb: 235, 68, 90;
+  --ion-color-danger-contrast: #ffffff;
+  --ion-color-danger-contrast-rgb: 255, 255, 255;
+  --ion-color-danger-shade: #cf3c4f;
+  --ion-color-danger-tint: #ed576b;
+
+  /** Light & Backgrounds **/
+  --ion-background-color: #ffffff;
+  --ion-background-color-rgb: 255, 255, 255;
+  --ion-text-color: #0E2B40;
+  --ion-text-color-rgb: 14, 43, 64;
+}

@@ -1,25 +1,66 @@
-.title-icon {
-  margin-right: 8px;
-  vertical-align: middle;
+.toolbar-brand {
+  display: flex;
+  align-items: center;
+  padding-left: 10px;
+}
+
+.header-logo {
+  height: 38px;
+  width: auto;
+  object-fit: contain;
+  background: #ffffff;
+  border-radius: 6px;
+  padding: 2px 4px;
 }
 
 .header-badge {
   margin-right: 12px;
-  font-weight: 600;
+  font-weight: 700;
   border-radius: 12px;
-  padding: 4px 8px;
+  padding: 4px 10px;
+  --background: #D0B57C;
+  --color: #0E2B40;
 }
 
-.main-content {
-  --background: #f8fafc;
+/* Fondo Blanco Puro Institucional */
+.main-content,
+.modal-content {
+  --background: #ffffff;
+  background: #ffffff;
 }
 
-/* Card del Formulario */
+/* Banner Institucional Superior */
+.institution-banner {
+  text-align: center;
+  padding: 8px 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #e2e8f0;
+
+  .inst-name {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: #0E2B40;
+  }
+
+  .inst-course {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #D0B57C;
+    margin-top: 2px;
+  }
+}
+
+/* Card del Formulario con Acento Dorado Institucional */
 .form-card {
   margin: 0 0 16px 0;
   border-radius: 16px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 4px 16px rgba(14, 43, 64, 0.08);
   background: #ffffff;
+  border: 1px solid #edf2f7;
+  border-top: 4px solid #D0B57C;
 }
 
 .card-title {
@@ -28,20 +69,27 @@
   gap: 8px;
   font-size: 1.15rem;
   font-weight: 700;
-  color: #1e293b;
+  color: #0E2B40;
 }
 
 .form-item {
-  --background: #f1f5f9;
+  --background: #f8fafc;
   --border-radius: 10px;
   margin-bottom: 12px;
   --padding-start: 12px;
+  --color: #0E2B40;
 }
 
 .save-btn {
   --border-radius: 10px;
-  font-weight: 600;
+  font-weight: 700;
   height: 46px;
+  letter-spacing: 0.3px;
+}
+
+.save-modal-btn {
+  font-weight: 700;
+  color: #0E2B40;
 }
 
 /* Encabezado de la Sección de Lista */
@@ -49,18 +97,18 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin: 12px 4px;
+  margin: 14px 4px 10px 4px;
 
   h3 {
     margin: 0;
     font-size: 1.1rem;
     font-weight: 700;
-    color: #334155;
+    color: #0E2B40;
 
     .task-counter {
-      color: #64748b;
+      color: #D0B57C;
       font-size: 0.95rem;
-      font-weight: 500;
+      font-weight: 600;
     }
   }
 
@@ -82,26 +130,26 @@
   padding: 40px 16px;
   background: #ffffff;
   border-radius: 16px;
-  border: 1px dashed #cbd5e1;
+  border: 2px dashed #D0B57C;
   margin: 16px 0;
 
   .empty-icon {
     font-size: 64px;
-    color: #94a3b8;
+    color: #D0B57C;
     margin-bottom: 12px;
   }
 
   h4 {
     margin: 0 0 6px 0;
     font-size: 1.1rem;
-    color: #475569;
-    font-weight: 600;
+    color: #0E2B40;
+    font-weight: 700;
   }
 
   p {
     margin: 0;
     font-size: 0.9rem;
-    color: #94a3b8;
+    color: #64748b;
   }
 }
 
@@ -115,12 +163,13 @@
   --background: #ffffff;
   --border-radius: 12px;
   margin-bottom: 10px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 2px 8px rgba(14, 43, 64, 0.05);
+  border: 1px solid #edf2f7;
   transition: all 0.25s ease;
 
   &.completed {
     opacity: 0.75;
-    --background: #f8fafc;
+    --background: #fbfcfd;
   }
 
   .task-label {
@@ -129,7 +178,7 @@
     .task-title {
       font-size: 1rem;
       font-weight: 600;
-      color: #0f172a;
+      color: #0E2B40;
       margin-bottom: 4px;
       transition: color 0.2s;
 
@@ -141,7 +190,7 @@
 
     .task-description {
       font-size: 0.88rem;
-      color: #64748b;
+      color: #475569;
       margin-bottom: 6px;
       line-height: 1.35;
     }
@@ -155,6 +204,7 @@
 
       ion-icon {
         font-size: 0.85rem;
+        color: #D0B57C;
       }
     }
   }

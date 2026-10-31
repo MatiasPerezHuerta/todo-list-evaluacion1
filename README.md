@@ -1,8 +1,9 @@
 # To-Do List Application — Evaluación Sumativa Unidad N° 1
 ## Asignatura: Desarrollo de Aplicaciones Móviles (IF206IINF / IF303CIINF)
-**Institución:** Instituto Profesional CIISA  
+**Institución:** Instituto Profesional San Sebastián  
 **Docente:** Boris Marcelo Belmar Muñoz  
 **Estudiante(s):** [Nombre del / los Estudiante(s)]  
+**Identidad Visual:** Fondo Blanco (`#FFFFFF`), Azul Marino (`#0E2B40`) y Dorado (`#D0B57C`)  
 **Tecnología Base:** Ionic Framework + Angular + TypeScript  
 
 ---
@@ -30,6 +31,7 @@ Ionic implementa de forma automática **Adaptive Styling (Estilos Adaptativos)**
 
 | Criterio de Diseño | Implementación en Android (Material Design - `mode="md"`) | Implementación en iOS (Human Interface Guidelines - `mode="ios"`) |
 | :--- | :--- | :--- |
+| **Paleta y Fondos** | Fondo Blanco Puro (`#FFFFFF`), Azul Marino (`#0E2B40`) y Dorado (`#D0B57C`). | Fondo Blanco Puro (`#FFFFFF`), Azul Marino (`#0E2B40`) y Dorado (`#D0B57C`). |
 | **Tipografía y Jerarquía** | Utiliza la familia *Roboto*, con encabezados nítidos y títulos semibold (`1rem`). | Utiliza la tipografía del sistema *SF Pro*, con soporte para cabecera condensable (`collapse="condense"`). |
 | **Elevación y Sombras** | Aplica sombras sutiles de elevación en `ion-card` (superficies elevadas de M3) y efecto *ripple* al hacer clic. | Superficies planas o translúcidas, esquinas redondeadas suaves (border-radius de 16px) y divisores tenues. |
 | **Dimensiones Táctiles** | Cumple el estándar mínimo de **48 x 48 dp** para botones y elementos interactivos táctiles. | Cumple el estándar mínimo de **44 x 44 pt** de área de toque para evitar pulsaciones erróneas. |
@@ -50,7 +52,7 @@ src/app/
 └── home/
     ├── home.page.ts           <-- Controlador / ViewModel (Interacción y eventos)
     ├── home.page.html         <-- Vista semántica (Web Components de Ionic)
-    └── home.page.scss         <-- Estilos móviles responsivos
+    └── home.page.scss         <-- Estilos móviles responsivos con colores IP San Sebastián
 ```
 
 ### Aplicación de Principios SOLID:
@@ -102,4 +104,4 @@ En concordancia con la lección de arquitectura móvil del profesor Boris Belmar
 
 ## 6. Capturas de Pantalla de la Aplicación en Ejecución
 
-*(Agregue aquí las capturas de pantalla de la aplicación ejecutándose en http://localhost:8100 mostrando: Vista principal con tareas, Formulario de registro, Modal de edición, Confirmación de eliminación y Notificación Toast).*
+*(Agregue aquí las capturas de pantalla de la aplicación ejecutándose en http://localhost:8100 mostrando: Vista principal con tareas y logo institucional, Formulario de registro, Modal de edición, Confirmación de eliminación y Notificación Toast).*
