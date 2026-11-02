@@ -132,7 +132,7 @@ Las siguientes imágenes demuestran la ejecución real del software bajo emulaci
 ### Pasos de Instalación y Ejecución:
 1. Clonar el repositorio:
    ```bash
-   git clone https://github.com/matias-perez-h/todo-list-evaluacion1.git
+   git clone https://github.com/MatiasPerezHuerta/todo-list-evaluacion1.git
    cd todo-list-evaluacion1
    ```
 2. Instalar dependencias:
