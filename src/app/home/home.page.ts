@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { Subscription } from 'rxjs';
-import { ToastController, AlertController } from '@ionic/angular/lazy';
+import { ToastController, AlertController, MenuController } from '@ionic/angular/lazy';
 import { addIcons } from 'ionicons';
 import {
   addOutline,
@@ -13,7 +13,11 @@ import {
   saveOutline,
   closeOutline,
   timeOutline,
-  listOutline
+  listOutline,
+  menuOutline,
+  informationCircleOutline,
+  refreshOutline,
+  warningOutline
 } from 'ionicons/icons';
 import { Task } from '../models/task.model';
 import { TaskService } from '../services/task.service';
@@ -25,11 +29,14 @@ import { TaskService } from '../services/task.service';
   standalone: false,
 })
 export class HomePage implements OnInit, OnDestroy {
-  // Lista de tareas reactiva
+  // Lista total y reactiva de tareas
   public tasks: Task[] = [];
   private taskSubscription!: Subscription;
 
-  // Campos del formulario para nueva tarea
+  // Filtro de estado (Navegador Segment: 'all' | 'pending' | 'completed')
+  public currentFilter: 'all' | 'pending' | 'completed' = 'all';
+
+  // Campos del formulario para nueva tarea (con límites defensivos)
   public newTitle: string = '';
   public newDescription: string = '';
 
@@ -42,9 +49,10 @@ export class HomePage implements OnInit, OnDestroy {
   constructor(
     private taskService: TaskService,
     private toastController: ToastController,
-    private alertController: AlertController
+    private alertController: AlertController,
+    private menuController: MenuController
   ) {
-    // Registro de iconos SVG para Ionicons
+    // Registro exhaustivo de iconos SVG para Ionicons
     addIcons({
       addOutline,
       trashOutline,
@@ -56,12 +64,16 @@ export class HomePage implements OnInit, OnDestroy {
       saveOutline,
       closeOutline,
       timeOutline,
-      listOutline
+      listOutline,
+      menuOutline,
+      informationCircleOutline,
+      refreshOutline,
+      warningOutline
     });
   }
 
   ngOnInit(): void {
-    // Suscripción al stream reactivo de tareas gestionado por el TaskService (Patrón Observable)
+    // Suscripción al stream reactivo de tareas (Patrón Observer)
     this.taskSubscription = this.taskService.tasks$.subscribe((tasksList) => {
       this.tasks = tasksList;
     });
@@ -74,31 +86,56 @@ export class HomePage implements OnInit, OnDestroy {
   }
 
   /**
-   * Cantidad de tareas pendientes
+   * Tareas filtradas según el navegador por pestañas (ion-segment)
    */
+  get filteredTasks(): Task[] {
+    if (this.currentFilter === 'pending') {
+      return this.tasks.filter(t => !t.completed);
+    }
+    if (this.currentFilter === 'completed') {
+      return this.tasks.filter(t => t.completed);
+    }
+    return this.tasks;
+  }
+
   get pendingCount(): number {
     return this.tasks.filter(t => !t.completed).length;
   }
 
-  /**
-   * Cantidad de tareas completadas
-   */
   get completedCount(): number {
     return this.tasks.filter(t => t.completed).length;
   }
 
   /**
-   * Agrega una nueva tarea validando los datos y limpiando el formulario (Requisito U1)
+   * Sanitización de cadenas para prevención estricta de XSS (Cross-Site Scripting)
+   */
+  private escapeHtml(text: string): string {
+    return text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  /**
+   * Agrega una nueva tarea validando datos obligatorios y limpiando el formulario (Requisito U1)
    */
   async addTask(): Promise<void> {
-    if (!this.newTitle.trim()) {
+    const trimmedTitle = this.newTitle.trim();
+    if (!trimmedTitle) {
       await this.presentToast('Por favor, ingresa un título para la tarea.', 'warning');
       return;
     }
 
-    this.taskService.addTask(this.newTitle, this.newDescription);
+    if (trimmedTitle.length > 100) {
+      await this.presentToast('El título excede el máximo permitido (100 caracteres).', 'warning');
+      return;
+    }
 
-    // Limpieza estricta de campos tras agregar
+    this.taskService.addTask(trimmedTitle, this.newDescription);
+
+    // Limpieza automática estricta de campos
     this.newTitle = '';
     this.newDescription = '';
 
@@ -106,14 +143,14 @@ export class HomePage implements OnInit, OnDestroy {
   }
 
   /**
-   * Alterna el estado completado de la tarea
+   * Alterna el estado de completado
    */
   toggleComplete(task: Task): void {
     this.taskService.toggleComplete(task.id);
   }
 
   /**
-   * Abre el modal de edición cargando los datos de la tarea seleccionada
+   * Abre el modal de edición
    */
   openEditModal(task: Task): void {
     this.editingTask = task;
@@ -133,18 +170,24 @@ export class HomePage implements OnInit, OnDestroy {
   }
 
   /**
-   * Guarda los cambios de la tarea en edición
+   * Guarda cambios de la tarea en edición
    */
   async saveEdit(): Promise<void> {
-    if (!this.editTitle.trim()) {
+    const trimmedTitle = this.editTitle.trim();
+    if (!trimmedTitle) {
       await this.presentToast('El título no puede estar vacío.', 'warning');
+      return;
+    }
+
+    if (trimmedTitle.length > 100) {
+      await this.presentToast('El título excede el máximo permitido (100 caracteres).', 'warning');
       return;
     }
 
     if (this.editingTask) {
       const updated: Task = {
         ...this.editingTask,
-        title: this.editTitle.trim(),
+        title: trimmedTitle,
         description: this.editDescription.trim()
       };
 
@@ -155,12 +198,13 @@ export class HomePage implements OnInit, OnDestroy {
   }
 
   /**
-   * Solicita confirmación antes de eliminar una tarea (Buena práctica UX)
+   * Diálogo de confirmación con sanitización XSS antes de eliminar (Buena práctica UX y Seguridad)
    */
   async confirmDelete(task: Task): Promise<void> {
+    const safeTitle = this.escapeHtml(task.title);
     const alert = await this.alertController.create({
       header: 'Confirmar Eliminación',
-      message: `¿Estás seguro de que deseas eliminar la tarea "<strong>${task.title}</strong>"?`,
+      message: `¿Estás seguro de que deseas eliminar la tarea "<strong>${safeTitle}</strong>"?`,
       buttons: [
         {
           text: 'Cancelar',
@@ -171,7 +215,7 @@ export class HomePage implements OnInit, OnDestroy {
           role: 'destructive',
           handler: () => {
             this.taskService.deleteTask(task.id);
-            this.presentToast('Tarea eliminada.', 'danger');
+            this.presentToast('Tarea eliminada con éxito.', 'danger');
           }
         }
       ]
@@ -181,7 +225,58 @@ export class HomePage implements OnInit, OnDestroy {
   }
 
   /**
-   * Muestra un mensaje Toast de retroalimentación para el usuario
+   * Filtrado rápido desde el menú lateral
+   */
+  filterFromMenu(filter: 'all' | 'pending' | 'completed'): void {
+    this.currentFilter = filter;
+    this.menuController.close();
+  }
+
+  /**
+   * Cuadro de diálogo "Acerca de" desde el menú lateral
+   */
+  async showAbout(): Promise<void> {
+    this.menuController.close();
+    const alert = await this.alertController.create({
+      header: 'To-Do List App',
+      subHeader: 'Instituto Profesional San Sebastián',
+      message: `
+        <p><strong>Asignatura:</strong> Desarrollo de Aplicaciones Móviles</p>
+        <p><strong>Docente:</strong> Boris Marcelo Belmar Muñoz</p>
+        <p><strong>Evaluación:</strong> Unidad N° 1 (Sumativa 10%)</p>
+        <p><strong>Stack:</strong> Ionic Framework + Angular + TypeScript</p>
+        <p><strong>Diseño:</strong> Material Design 3 & Apple HIG</p>
+      `,
+      buttons: ['Aceptar']
+    });
+    await alert.present();
+  }
+
+  /**
+   * Diálogo para limpiar todas las tareas
+   */
+  async confirmClearAll(): Promise<void> {
+    this.menuController.close();
+    const alert = await this.alertController.create({
+      header: 'Limpiar Todo',
+      message: '¿Deseas eliminar todas las tareas registradas? Esta acción no se puede deshacer.',
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        {
+          text: 'Limpiar Todo',
+          role: 'destructive',
+          handler: () => {
+            this.taskService.clearAllTasks();
+            this.presentToast('Todas las tareas han sido eliminadas.', 'danger');
+          }
+        }
+      ]
+    });
+    await alert.present();
+  }
+
+  /**
+   * Toast de notificación
    */
   private async presentToast(message: string, color: 'success' | 'warning' | 'danger'): Promise<void> {
     const toast = await this.toastController.create({
