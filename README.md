@@ -46,19 +46,19 @@ El proyecto respeta la directriz docente: **"Código en inglés, interfaz en esp
 ```
 src/app/
 ├── models/
-│   └── task.model.ts          <-- Modelo de datos (Interface Task)
+│   └── task.model.ts          <-- Modelo de datos (Interface Task con UUID)
 ├── services/
-│   └── task.service.ts        <-- Servicio desacoplado (Singleton / State Management)
+│   └── task.service.ts        <-- Servicio desacoplado (Singleton / State Management / Storage)
 └── home/
-    ├── home.page.ts           <-- Controlador / ViewModel (Interacción y eventos)
-    ├── home.page.html         <-- Vista semántica (Web Components de Ionic)
+    ├── home.page.ts           <-- Controlador / ViewModel (Interacción, filtros y sanitización XSS)
+    ├── home.page.html         <-- Vista semántica (ion-menu, ion-segment, ion-card, ion-list)
     └── home.page.scss         <-- Estilos móviles responsivos con colores IP San Sebastián
 ```
 
 ### Aplicación de Principios SOLID:
 * **S (Single Responsibility Principle):**
   * `TaskService` se encarga exclusivamente de la lógica de negocio, mutación de datos y persistencia en `localStorage`.
-  * `HomePage` se encarga exclusivamente de capturar las acciones del usuario, presentar notificaciones (`ion-toast`, `ion-alert`) y renderizar la vista.
+  * `HomePage` se encarga exclusivamente de capturar las acciones del usuario, presentar notificaciones (`ion-toast`, `ion-alert`) y orquestar la vista.
 * **O (Open/Closed Principle):**
   * La interfaz `Task` y los métodos del servicio son extensibles (para incorporar categorías, prioridades o periféricos en futuras unidades) sin modificar el contrato base.
 * **L (Liskov Substitution Principle):**
@@ -66,19 +66,31 @@ src/app/
 * **I (Interface Segregation Principle):**
   * La interfaz `Task` es atómica y contiene únicamente los atributos estrictamente necesarios (`id`, `title`, `description`, `completed`, `createdAt`).
 * **D (Dependency Inversion Principle):**
-  * `HomePage` no instancia dependencias con `new`; inyecta `TaskService`, `ToastController` y `AlertController` mediante el contenedor de inversión de control de Angular.
+  * `HomePage` no instancia dependencias con `new`; inyecta `TaskService`, `ToastController`, `AlertController` y `MenuController` mediante el inyector de dependencias de Angular.
 
 ---
 
-## 4. Navegación Móvil y Gestión de Estado (Stack Navigation)
+## 4. Componentes de UI de la Rúbrica: Menús, Navegadores, Formularios y Listas
 
-En concordancia con la lección de arquitectura móvil del profesor Boris Belmar sobre **Stack Navigation (Pila de Navegación)** y experiencia de usuario (UX):
-* **Flujo Formulario -> Éxito -> Regreso:** Al ingresar una nueva tarea o editar una existente, la aplicación ejecuta la acción, valida los campos, limpia los inputs y retorna el foco a la lista principal emitiendo una notificación `ion-toast`. El usuario **nunca queda atrapado** en un formulario después de completarlo exitosamente.
-* **Confirmación Destructiva:** Antes de eliminar una tarea, se despliega un diálogo nativo modal (`ion-alert`) para prevenir eliminaciones accidentales.
+Para asegurar la calificación máxima en el **Indicador 4 de la Rúbrica**:
+1. **Botones:** `ion-button` primario/secundario con iconos vectoriales y `ion-menu-button` en el header.
+2. **Menús (`ion-menu`):** Cajón lateral deslizable con acceso institucional, filtrado rápido y opciones de información.
+3. **Formularios (`ion-card`, `ion-input`):** Entradas tipadas para título y descripción con limpieza automática y límites de longitud defensivos (`maxlength`).
+4. **Listas (`ion-list`, `ion-item`):** Listado reactivo con checkboxes de estado, tachado visual de tareas completadas y marcas de tiempo.
+5. **Navegadores (`ion-segment`):** Barra de pestañas para filtrar en tiempo real entre "Todas", "Pendientes" y "Listas".
 
 ---
 
-## 5. Instrucciones para Ejecutar la Aplicación
+## 5. Auditoría de Seguridad y Resiliencia
+
+* **Sanitización Stored XSS:** Se implementó `escapeHtml()` en el controlador para neutralizar inyecciones de código malicioso en los diálogos modales de `AlertController`.
+* **Protección DoS / Buffer Overflow:** Se establecieron límites de 100 caracteres en título y 500 en descripción.
+* **Parsing Defensivo de Almacenamiento:** Validación estricta de esquemas antes de cargar desde `localStorage`.
+* **Identificadores Criptográficos:** Generación de IDs mediante `crypto.randomUUID()`.
+
+---
+
+## 6. Instrucciones para Ejecutar la Aplicación
 
 ### Requisitos Previos:
 * Node.js (v18+)
@@ -99,9 +111,3 @@ En concordancia con la lección de arquitectura móvil del profesor Boris Belmar
    ionic serve
    ```
 4. La aplicación estará accesible en `http://localhost:8100`. Presiona `F12` y activa la vista de emulación móvil en las DevTools de tu navegador para visualizarla en formato smartphone.
-
----
-
-## 6. Capturas de Pantalla de la Aplicación en Ejecución
-
-*(Agregue aquí las capturas de pantalla de la aplicación ejecutándose en http://localhost:8100 mostrando: Vista principal con tareas y logo institucional, Formulario de registro, Modal de edición, Confirmación de eliminación y Notificación Toast).*
