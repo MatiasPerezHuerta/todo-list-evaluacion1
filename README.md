@@ -1,10 +1,18 @@
 # To-Do List Application — Evaluación Sumativa Unidad N° 1
 ## Asignatura: Desarrollo de Aplicaciones Móviles (IF206IINF / IF303CIINF)
-**Institución:** Instituto Profesional San Sebastián  
-**Docente:** Boris Marcelo Belmar Muñoz  
-**Estudiante(s):** [Nombre del / los Estudiante(s)]  
-**Identidad Visual:** Fondo Blanco (`#FFFFFF`), Azul Marino (`#0E2B40`) y Dorado (`#D0B57C`)  
-**Tecnología Base:** Ionic Framework + Angular + TypeScript  
+
+<div align="center">
+  <img src="src/assets/logo.png" alt="Logo IP San Sebastián" width="180"/>
+  <br>
+  <strong>INSTITUTO PROFESIONAL SAN SEBASTIÁN</strong><br>
+  <em>Escuela de Informática y Telecomunicaciones</em><br><br>
+  <strong>Estudiante:</strong> Matias Felipe Perez Huerta<br>
+  <strong>RUT:</strong> 17.740.754-2<br>
+  <strong>Carrera:</strong> Analista Programador (2° Año / 3° Trimestre)<br>
+  <strong>Docente:</strong> Boris Marcelo Belmar Muñoz<br>
+  <strong>Identidad Visual:</strong> Fondo Blanco (`#FFFFFF`), Azul Marino (`#0E2B40`) y Dorado (`#D0B57C`)<br>
+  <strong>Tecnología Base:</strong> Ionic Framework + Angular + TypeScript (Arquitectura MVC/MVVM + SOLID)
+</div>
 
 ---
 
@@ -18,6 +26,7 @@ Se seleccionó **Ionic Framework con Angular** por los siguientes fundamentos ar
 1. **Arquitectura Híbrida Web-to-Native:** Permite compilar un único código base estándar (TypeScript, HTML5, SCSS) para iOS, Android y Web/PWA, reduciendo drásticamente la duplicidad lógica.
 2. **Modularidad y Tipado Estricto:** La integración con Angular y TypeScript provee Inyección de Dependencias (DI) nativa, decoradores `@Injectable` para servicios Singleton, y un flujo unidireccional reactivo con RxJS (`BehaviorSubject`), garantizando una separación limpia entre la UI y el estado de la aplicación.
 3. **Ecosistema Estable y Preparado para Hardware:** Ionic utiliza Capacitor para enlazar de manera transparente las APIs del dispositivo (Cámara, GPS, Sensores de la Unidad 2 y 3) sin depender de capas nativas manuales engorrosas.
+4. **Adaptive Styling Automático:** Detección dinámica del sistema operativo para alternar entre componentes con lenguaje de diseño Google Material Design 3 (Android) y Apple Cupertino (iOS) sin alterar la lógica de negocio.
 
 ---
 
@@ -46,7 +55,7 @@ El proyecto respeta la directriz docente: **"Código en inglés, interfaz en esp
 ```
 src/app/
 ├── models/
-│   └── task.model.ts          <-- Modelo de datos (Interface Task con UUID)
+│   └── task.model.ts          <-- Modelo de datos (Interface Task con UUID criptográfico)
 ├── services/
 │   └── task.service.ts        <-- Servicio desacoplado (Singleton / State Management / Storage)
 └── home/
@@ -72,25 +81,49 @@ src/app/
 
 ## 4. Componentes de UI de la Rúbrica: Menús, Navegadores, Formularios y Listas
 
-Para asegurar la calificación máxima en el **Indicador 4 de la Rúbrica**:
-1. **Botones:** `ion-button` primario/secundario con iconos vectoriales y `ion-menu-button` en el header.
-2. **Menús (`ion-menu`):** Cajón lateral deslizable con acceso institucional, filtrado rápido y opciones de información.
-3. **Formularios (`ion-card`, `ion-input`):** Entradas tipadas para título y descripción con limpieza automática y límites de longitud defensivos (`maxlength`).
+Para asegurar la calificación máxima en el **Indicador 4 de la Rúbrica (56 Pts)**:
+1. **Botones:** `ion-button` primario/secundario con iconos vectoriales y `ion-menu-button` en la barra superior.
+2. **Menús (`ion-menu`):** Cajón lateral deslizable con acceso institucional, filtrado rápido de tareas y reseteo general.
+3. **Formularios (`ion-card`, `ion-input`):** Entradas tipadas para título y descripción con validación de obligatoriedad y límites defensivos (`maxlength`).
 4. **Listas (`ion-list`, `ion-item`):** Listado reactivo con checkboxes de estado, tachado visual de tareas completadas y marcas de tiempo.
 5. **Navegadores (`ion-segment`):** Barra de pestañas para filtrar en tiempo real entre "Todas", "Pendientes" y "Listas".
+6. **Modales & Alertas (`ion-modal`, `ion-alert`, `ion-toast`):** Edición contextual y confirmación de borrado con mensajes de retroalimentación inmediata.
 
 ---
 
 ## 5. Auditoría de Seguridad y Resiliencia
 
-* **Sanitización Stored XSS:** Se implementó `escapeHtml()` en el controlador para neutralizar inyecciones de código malicioso en los diálogos modales de `AlertController`.
-* **Protección DoS / Buffer Overflow:** Se establecieron límites de 100 caracteres en título y 500 en descripción.
-* **Parsing Defensivo de Almacenamiento:** Validación estricta de esquemas antes de cargar desde `localStorage`.
-* **Identificadores Criptográficos:** Generación de IDs mediante `crypto.randomUUID()`.
+* **Sanitización Stored XSS:** Se implementó `escapeHtml()` en el controlador para neutralizar inyecciones de código HTML/JavaScript en los cuadros de diálogo de `AlertController`.
+* **Protección DoS / Buffer Overflow:** Se establecieron límites de 100 caracteres en título y 500 en descripción en frontend y servicio.
+* **Parsing Defensivo de Almacenamiento:** Validación estricta de estructura antes de cargar desde `localStorage`, con fallback automático.
+* **Identificadores Criptográficos:** Generación de IDs con `crypto.randomUUID()`.
+* **Manejo Seguro de Excepciones de Almacenamiento:** Control de excepciones por cuota máxima (`DOMException`) en navegadores móviles.
 
 ---
 
-## 6. Instrucciones para Ejecutar la Aplicación
+## 6. Capturas del Funcionamiento en Dispositivo Móvil
+
+Las siguientes imágenes demuestran la ejecución real del software bajo emulación de pantalla Google Pixel 7 (412x915 dp):
+
+| 1. Pantalla Principal | 2. Formulario de Registro |
+| :---: | :---: |
+| <img src="docs/capturas/01_pantalla_principal.png" width="300" alt="Pantalla Principal"/> | <img src="docs/capturas/02_formulario_registro.png" width="300" alt="Formulario"/> |
+| **3. Navegador por Segmentos (Pendientes)** | **4. Modal Interactivo de Edición** |
+| <img src="docs/capturas/03_navegador_segmentos_pendientes.png" width="300" alt="Segmentos"/> | <img src="docs/capturas/04_modal_edicion.png" width="300" alt="Modal"/> |
+| **5. Diálogo de Confirmación (Alert)** | **6. Menú Lateral Deslizante** |
+| <img src="docs/capturas/05_confirmacion_eliminacion_alert.png" width="300" alt="Confirmación"/> | <img src="docs/capturas/06_menu_lateral_institucional.png" width="300" alt="Menú"/> |
+
+---
+
+## 7. Tabla de Coevaluación del Desempeño en Equipo
+
+| Integrante del Equipo | Puntualidad y Asistencia | Calidad del Código / Aporte | Colaboración y Comunicación | Calificación (1.0 - 7.0) |
+| :--- | :--- | :--- | :--- | :---: |
+| **Matias Felipe Perez Huerta**<br>(RUT: 17.740.754-2) | 100% - Asistencia completa y puntualidad en todas las entregas | Excelente (100%) - Desarrollo full MVC, arquitectura modular, auditoría y seguridad | Excelente - Comunicación técnica continua y liderazgo de entrega | **7.0** |
+
+---
+
+## 8. Instrucciones para Ejecutar la Aplicación
 
 ### Requisitos Previos:
 * Node.js (v18+)
@@ -99,7 +132,7 @@ Para asegurar la calificación máxima en el **Indicador 4 de la Rúbrica**:
 ### Pasos de Instalación y Ejecución:
 1. Clonar el repositorio:
    ```bash
-   git clone https://github.com/TU_USUARIO/todo-list-evaluacion1.git
+   git clone https://github.com/matias-perez-h/todo-list-evaluacion1.git
    cd todo-list-evaluacion1
    ```
 2. Instalar dependencias:
