@@ -35,6 +35,8 @@ npm-debug.log
 yarn-error.log
 
 # IDEs and editors
+entregas/
+*.zip
 .idea/
 .project
 .classpath
