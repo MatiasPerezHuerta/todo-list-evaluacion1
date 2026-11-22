@@ -1,0 +1,138 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-title>To-Do List IPSS</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding login-content">
+  <div class="login-wrapper">
+    <div class="brand-header">
+      <img src="assets/logo.png" alt="Logo Instituto Profesional San Sebastián" class="brand-logo" />
+      <h1>Instituto Profesional San Sebastián</h1>
+      <p>Desarrollo de Aplicaciones Móviles • Unidad 2</p>
+    </div>
+
+    <ion-card class="auth-card">
+      <ion-card-header>
+        <ion-segment [(ngModel)]="authMode" (ionChange)="onModeChange()" color="primary">
+          <ion-segment-button value="login">
+            <ion-label>Iniciar Sesión</ion-label>
+          </ion-segment-button>
+          <ion-segment-button value="register">
+            <ion-label>Crear Cuenta</ion-label>
+          </ion-segment-button>
+        </ion-segment>
+      </ion-card-header>
+
+      <ion-card-content>
+        <form (ngSubmit)="onSubmit()">
+          @if (authMode === 'register') {
+            <ion-item lines="inset" class="auth-input-item">
+              <ion-icon slot="start" name="person-outline" color="primary"></ion-icon>
+              <ion-input
+                name="fullName"
+                label="Nombre completo"
+                labelPlacement="stacked"
+                placeholder="Ej: Matías Pérez Huerta"
+                [(ngModel)]="fullName"
+                maxlength="80"
+                required
+              ></ion-input>
+            </ion-item>
+          }
+
+          <ion-item lines="inset" class="auth-input-item">
+            <ion-icon slot="start" name="mail-outline" color="primary"></ion-icon>
+            <ion-input
+              name="email"
+              type="email"
+              label="Correo electrónico"
+              labelPlacement="stacked"
+              placeholder="usuario@ipss.cl"
+              [(ngModel)]="email"
+              maxlength="120"
+              required
+            ></ion-input>
+          </ion-item>
+
+          <ion-item lines="inset" class="auth-input-item">
+            <ion-icon slot="start" name="lock-closed-outline" color="primary"></ion-icon>
+            <ion-input
+              name="password"
+              [type]="showPassword ? 'text' : 'password'"
+              label="Contraseña"
+              labelPlacement="stacked"
+              placeholder="Mínimo 6 caracteres"
+              [(ngModel)]="password"
+              maxlength="128"
+              required
+            ></ion-input>
+            <ion-button
+              slot="end"
+              fill="clear"
+              type="button"
+              color="medium"
+              (click)="togglePasswordVisibility()"
+              aria-label="Mostrar u ocultar contraseña"
+            >
+              <ion-icon slot="icon-only" [name]="showPassword ? 'eye-off-outline' : 'eye-outline'"></ion-icon>
+            </ion-button>
+          </ion-item>
+
+          @if (authMode === 'register') {
+            <ion-item lines="inset" class="auth-input-item">
+              <ion-icon slot="start" name="lock-closed-outline" color="primary"></ion-icon>
+              <ion-input
+                name="confirmPassword"
+                [type]="showPassword ? 'text' : 'password'"
+                label="Confirmar contraseña"
+                labelPlacement="stacked"
+                placeholder="Repite tu contraseña"
+                [(ngModel)]="confirmPassword"
+                maxlength="128"
+                required
+              ></ion-input>
+            </ion-item>
+          }
+
+          @if (errorMessage) {
+            <div class="error-banner" role="alert">
+              {{ errorMessage }}
+            </div>
+          }
+
+          <ion-button
+            expand="block"
+            type="submit"
+            color="primary"
+            class="submit-btn ion-margin-top"
+            [disabled]="isSubmitting"
+          >
+            <ion-icon
+              slot="start"
+              [name]="authMode === 'login' ? 'log-in-outline' : 'person-add-outline'"
+            ></ion-icon>
+            {{ authMode === 'login' ? 'Ingresar a mis tareas' : 'Registrar cuenta local' }}
+          </ion-button>
+        </form>
+
+        <div class="security-note">
+          <ion-icon name="shield-checkmark-outline" color="secondary"></ion-icon>
+          <span>Autenticación local offline con hash SHA-256 y aislamiento por usuario.</span>
+        </div>
+
+        @if (authMode === 'login') {
+          <div class="demo-box">
+            <div class="demo-info">
+              <strong>Cuenta demo precargada:</strong>
+              <span>matias.perez@ipss.cl / Ipss2026!</span>
+            </div>
+            <ion-button fill="outline" size="small" color="secondary" (click)="fillDemoCredentials()">
+              Rellenar
+            </ion-button>
+          </div>
+        }
+      </ion-card-content>
+    </ion-card>
+  </div>
+</ion-content>

@@ -1,25 +1,37 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
-import { Subscription } from 'rxjs';
-import { ToastController, AlertController, MenuController } from '@ionic/angular/lazy';
+import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { Router } from '@angular/router';
+import { AlertController, MenuController, ToastController } from '@ionic/angular/lazy';
 import { addIcons } from 'ionicons';
 import {
   addOutline,
-  trashOutline,
-  createOutline,
+  cameraOutline,
   checkmarkCircle,
   checkmarkCircleOutline,
-  ellipseOutline,
   clipboardOutline,
-  saveOutline,
+  closeCircleOutline,
   closeOutline,
-  timeOutline,
-  listOutline,
-  menuOutline,
+  createOutline,
+  ellipseOutline,
+  expandOutline,
   informationCircleOutline,
+  listOutline,
+  locationOutline,
+  logOutOutline,
+  menuOutline,
+  personCircleOutline,
   refreshOutline,
-  warningOutline
+  saveOutline,
+  timeOutline,
+  trashOutline,
+  warningOutline,
 } from 'ionicons/icons';
-import { Task } from '../models/task.model';
+import { Subscription } from 'rxjs';
+import { Task, TaskFilter, TaskLocation, TaskPhoto } from '../models/task.model';
+import { UserSession } from '../models/user.model';
+import { AuthService } from '../services/auth.service';
+import { CameraService } from '../services/camera.service';
+import { GeolocationService } from '../services/geolocation.service';
+import { PermissionService } from '../services/permission.service';
 import { TaskService } from '../services/task.service';
 
 @Component({
@@ -29,32 +41,43 @@ import { TaskService } from '../services/task.service';
   standalone: false,
 })
 export class HomePage implements OnInit, OnDestroy {
-  // Lista total y reactiva de tareas
   public tasks: Task[] = [];
-  private taskSubscription!: Subscription;
+  public currentUser: UserSession | null = null;
+  public currentFilter: TaskFilter = 'all';
 
-  // Filtro de estado (Navegador Segment: 'all' | 'pending' | 'completed')
-  public currentFilter: 'all' | 'pending' | 'completed' = 'all';
+  public newTitle = '';
+  public newDescription = '';
+  public newPhoto?: TaskPhoto;
+  public newLocation?: TaskLocation;
+  public isCapturingPhoto = false;
+  public isCapturingLocation = false;
 
-  // Campos del formulario para nueva tarea (con límites defensivos)
-  public newTitle: string = '';
-  public newDescription: string = '';
-
-  // Control del modal de edición
-  public isEditModalOpen: boolean = false;
+  public isEditModalOpen = false;
   public editingTask: Task | null = null;
-  public editTitle: string = '';
-  public editDescription: string = '';
+  public editTitle = '';
+  public editDescription = '';
+  public editPhoto?: TaskPhoto;
+  public editLocation?: TaskLocation;
 
-  constructor(
-    private taskService: TaskService,
-    private toastController: ToastController,
-    private alertController: AlertController,
-    private menuController: MenuController
-  ) {
-    // Registro exhaustivo de iconos SVG para Ionicons
+  public previewTask: Task | null = null;
+
+  private taskService = inject(TaskService);
+  private authService = inject(AuthService);
+  private cameraService = inject(CameraService);
+  private geolocationService = inject(GeolocationService);
+  private permissionService = inject(PermissionService);
+  private toastController = inject(ToastController);
+  private alertController = inject(AlertController);
+  private menuController = inject(MenuController);
+  private router = inject(Router);
+
+  private taskSubscription?: Subscription;
+  private sessionSubscription?: Subscription;
+
+  constructor() {
     addIcons({
       addOutline,
+      cameraOutline,
       trashOutline,
       createOutline,
       checkmarkCircle,
@@ -63,65 +86,159 @@ export class HomePage implements OnInit, OnDestroy {
       clipboardOutline,
       saveOutline,
       closeOutline,
+      closeCircleOutline,
       timeOutline,
       listOutline,
+      locationOutline,
+      logOutOutline,
       menuOutline,
+      personCircleOutline,
       informationCircleOutline,
       refreshOutline,
-      warningOutline
+      warningOutline,
+      expandOutline,
     });
   }
 
   ngOnInit(): void {
-    // Suscripción al stream reactivo de tareas (Patrón Observer)
+    this.sessionSubscription = this.authService.session$.subscribe((session) => {
+      this.currentUser = session;
+    });
+
     this.taskSubscription = this.taskService.tasks$.subscribe((tasksList) => {
       this.tasks = tasksList;
     });
   }
 
   ngOnDestroy(): void {
-    if (this.taskSubscription) {
-      this.taskSubscription.unsubscribe();
-    }
+    this.taskSubscription?.unsubscribe();
+    this.sessionSubscription?.unsubscribe();
   }
 
-  /**
-   * Tareas filtradas según el navegador por pestañas (ion-segment)
-   */
   get filteredTasks(): Task[] {
     if (this.currentFilter === 'pending') {
-      return this.tasks.filter(t => !t.completed);
+      return this.tasks.filter((t) => !t.completed);
     }
     if (this.currentFilter === 'completed') {
-      return this.tasks.filter(t => t.completed);
+      return this.tasks.filter((t) => t.completed);
     }
     return this.tasks;
   }
 
   get pendingCount(): number {
-    return this.tasks.filter(t => !t.completed).length;
+    return this.tasks.filter((t) => !t.completed).length;
   }
 
   get completedCount(): number {
-    return this.tasks.filter(t => t.completed).length;
+    return this.tasks.filter((t) => t.completed).length;
+  }
+
+  public formatPhotoSize(bytes: number): string {
+    return this.cameraService.formatPhotoSize(bytes);
+  }
+
+  public formatCoordinates(location: TaskLocation): string {
+    return this.geolocationService.formatCoordinates(location);
+  }
+
+  public getAccuracyLabel(accuracy: number): string {
+    return this.geolocationService.getAccuracyLabel(accuracy);
   }
 
   /**
-   * Sanitización de cadenas para prevención estricta de XSS (Cross-Site Scripting)
+   * Captura fotografía usando flujo incremental de permisos y contexto previo.
    */
-  private escapeHtml(text: string): string {
-    return text
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
+  public async capturePhoto(target: 'new' | 'edit'): Promise<void> {
+    if (this.isCapturingPhoto) {
+      return;
+    }
+
+    const allowed = await this.ensurePermissionWithContext('camera');
+    if (!allowed) {
+      return;
+    }
+
+    this.isCapturingPhoto = true;
+    try {
+      const result = await this.cameraService.captureTaskPhoto();
+      if (!result.ok || !result.photo) {
+        if (result.errorCode === 'PERMISSION_DENIED') {
+          await this.showDeniedPermissionAlert('cámara');
+          return;
+        }
+        const tone = result.errorCode === 'CANCELLED' ? 'warning' : 'danger';
+        await this.presentToast(result.message ?? 'No se capturó ninguna fotografía.', tone);
+        return;
+      }
+
+      if (target === 'new') {
+        this.newPhoto = result.photo;
+      } else {
+        this.editPhoto = result.photo;
+      }
+      await this.presentToast('Fotografía adjuntada correctamente.', 'success');
+    } finally {
+      this.isCapturingPhoto = false;
+    }
   }
 
   /**
-   * Agrega una nueva tarea validando datos obligatorios y limpiando el formulario (Requisito U1)
+   * Obtiene coordenadas GPS validando permiso y precisión antes de adjuntarlas a la tarea.
    */
-  async addTask(): Promise<void> {
+  public async captureLocation(target: 'new' | 'edit'): Promise<void> {
+    if (this.isCapturingLocation) {
+      return;
+    }
+
+    const allowed = await this.ensurePermissionWithContext('location');
+    if (!allowed) {
+      return;
+    }
+
+    this.isCapturingLocation = true;
+    try {
+      const result = await this.geolocationService.captureCurrentLocation();
+      if (!result.ok || !result.location) {
+        if (result.errorCode === 'PERMISSION_DENIED') {
+          await this.showDeniedPermissionAlert('ubicación GPS');
+          return;
+        }
+        await this.presentToast(result.message ?? 'No se pudo obtener la ubicación.', 'warning');
+        return;
+      }
+
+      if (target === 'new') {
+        this.newLocation = result.location;
+      } else {
+        this.editLocation = result.location;
+      }
+      await this.presentToast(
+        `Ubicación capturada (${this.getAccuracyLabel(result.location.accuracy)}).`,
+        'success'
+      );
+    } finally {
+      this.isCapturingLocation = false;
+    }
+  }
+
+  public removeAttachment(target: 'new' | 'edit', kind: 'photo' | 'location'): void {
+    if (target === 'new') {
+      if (kind === 'photo') {
+        this.newPhoto = undefined;
+      } else {
+        this.newLocation = undefined;
+      }
+      return;
+    }
+
+    if (kind === 'photo') {
+      this.editPhoto = undefined;
+    } else {
+      this.editLocation = undefined;
+    }
+  }
+
+  public async addTask(): Promise<void> {
     const trimmedTitle = this.newTitle.trim();
     if (!trimmedTitle) {
       await this.presentToast('Por favor, ingresa un título para la tarea.', 'warning');
@@ -133,46 +250,49 @@ export class HomePage implements OnInit, OnDestroy {
       return;
     }
 
-    this.taskService.addTask(trimmedTitle, this.newDescription);
+    const created = await this.taskService.addTask({
+      title: trimmedTitle,
+      description: this.newDescription,
+      photo: this.newPhoto,
+      location: this.newLocation,
+    });
 
-    // Limpieza automática estricta de campos
+    if (!created) {
+      await this.presentToast('No se pudo guardar la tarea en el almacenamiento local.', 'danger');
+      return;
+    }
+
     this.newTitle = '';
     this.newDescription = '';
+    this.newPhoto = undefined;
+    this.newLocation = undefined;
 
-    await this.presentToast('Tarea agregada exitosamente.', 'success');
+    await this.presentToast('Tarea guardada en el dispositivo.', 'success');
   }
 
-  /**
-   * Alterna el estado de completado
-   */
-  toggleComplete(task: Task): void {
-    this.taskService.toggleComplete(task.id);
+  public async toggleComplete(task: Task): Promise<void> {
+    await this.taskService.toggleComplete(task.id);
   }
 
-  /**
-   * Abre el modal de edición
-   */
-  openEditModal(task: Task): void {
+  public openEditModal(task: Task): void {
     this.editingTask = task;
     this.editTitle = task.title;
     this.editDescription = task.description;
+    this.editPhoto = task.photo;
+    this.editLocation = task.location;
     this.isEditModalOpen = true;
   }
 
-  /**
-   * Cierra el modal de edición
-   */
-  closeEditModal(): void {
+  public closeEditModal(): void {
     this.isEditModalOpen = false;
     this.editingTask = null;
     this.editTitle = '';
     this.editDescription = '';
+    this.editPhoto = undefined;
+    this.editLocation = undefined;
   }
 
-  /**
-   * Guarda cambios de la tarea en edición
-   */
-  async saveEdit(): Promise<void> {
+  public async saveEdit(): Promise<void> {
     const trimmedTitle = this.editTitle.trim();
     if (!trimmedTitle) {
       await this.presentToast('El título no puede estar vacío.', 'warning');
@@ -188,19 +308,33 @@ export class HomePage implements OnInit, OnDestroy {
       const updated: Task = {
         ...this.editingTask,
         title: trimmedTitle,
-        description: this.editDescription.trim()
+        description: this.editDescription.trim(),
+        photo: this.editPhoto,
+        location: this.editLocation,
       };
 
-      this.taskService.updateTask(updated);
+      const saved = await this.taskService.updateTask(updated);
+      if (!saved) {
+        await this.presentToast('No se pudieron guardar los cambios en el almacenamiento.', 'danger');
+        return;
+      }
+
       this.closeEditModal();
       await this.presentToast('Tarea actualizada correctamente.', 'success');
     }
   }
 
-  /**
-   * Diálogo de confirmación con sanitización XSS antes de eliminar (Buena práctica UX y Seguridad)
-   */
-  async confirmDelete(task: Task): Promise<void> {
+  public openPhotoPreview(task: Task): void {
+    if (task.photo) {
+      this.previewTask = task;
+    }
+  }
+
+  public closePhotoPreview(): void {
+    this.previewTask = null;
+  }
+
+  public async confirmDelete(task: Task): Promise<void> {
     const safeTitle = this.escapeHtml(task.title);
     const alert = await this.alertController.create({
       header: 'Confirmar Eliminación',
@@ -208,82 +342,180 @@ export class HomePage implements OnInit, OnDestroy {
       buttons: [
         {
           text: 'Cancelar',
-          role: 'cancel'
+          role: 'cancel',
         },
         {
           text: 'Eliminar',
           role: 'destructive',
           handler: () => {
-            this.taskService.deleteTask(task.id);
-            this.presentToast('Tarea eliminada con éxito.', 'danger');
-          }
-        }
-      ]
+            void this.taskService.deleteTask(task.id).then((deleted) => {
+              if (deleted) {
+                void this.presentToast('Tarea eliminada con éxito.', 'danger');
+              }
+            });
+          },
+        },
+      ],
     });
 
     await alert.present();
   }
 
-  /**
-   * Filtrado rápido desde el menú lateral
-   */
-  filterFromMenu(filter: 'all' | 'pending' | 'completed'): void {
+  public filterFromMenu(filter: TaskFilter): void {
     this.currentFilter = filter;
-    this.menuController.close();
+    void this.menuController.close();
   }
 
-  /**
-   * Cuadro de diálogo "Acerca de" desde el menú lateral
-   */
-  async showAbout(): Promise<void> {
-    this.menuController.close();
+  public async showAbout(): Promise<void> {
+    await this.menuController.close();
     const alert = await this.alertController.create({
       header: 'To-Do List App',
       subHeader: 'Instituto Profesional San Sebastián',
       message: `
         <p><strong>Asignatura:</strong> Desarrollo de Aplicaciones Móviles</p>
         <p><strong>Docente:</strong> Boris Marcelo Belmar Muñoz</p>
-        <p><strong>Evaluación:</strong> Unidad N° 1 (Sumativa 10%)</p>
-        <p><strong>Stack:</strong> Ionic Framework + Angular + TypeScript</p>
-        <p><strong>Diseño:</strong> Material Design 3 & Apple HIG</p>
+        <p><strong>Evaluación:</strong> Unidad N° 2 (Periféricos y API Interna)</p>
+        <p><strong>Stack:</strong> Ionic + Angular + Capacitor (Camera, Geolocation, Preferences)</p>
+        <p><strong>Seguridad:</strong> Auth Local SHA-256 + Permisos Incrementales + Sanitización XSS</p>
       `,
-      buttons: ['Aceptar']
+      buttons: ['Aceptar'],
     });
     await alert.present();
   }
 
-  /**
-   * Diálogo para limpiar todas las tareas
-   */
-  async confirmClearAll(): Promise<void> {
-    this.menuController.close();
+  public async confirmClearAll(): Promise<void> {
+    await this.menuController.close();
     const alert = await this.alertController.create({
-      header: 'Limpiar Todo',
-      message: '¿Deseas eliminar todas las tareas registradas? Esta acción no se puede deshacer.',
+      header: 'Limpiar Mis Tareas',
+      message: '¿Deseas eliminar todas tus tareas registradas? Esta acción afecta solo a tu cuenta.',
       buttons: [
         { text: 'Cancelar', role: 'cancel' },
         {
           text: 'Limpiar Todo',
           role: 'destructive',
           handler: () => {
-            this.taskService.clearAllTasks();
-            this.presentToast('Todas las tareas han sido eliminadas.', 'danger');
-          }
-        }
-      ]
+            void this.taskService.clearAllTasks().then((cleared) => {
+              if (cleared) {
+                void this.presentToast('Tus tareas fueron eliminadas.', 'danger');
+              }
+            });
+          },
+        },
+      ],
     });
     await alert.present();
   }
 
+  public async logout(): Promise<void> {
+    await this.menuController.close();
+    await this.authService.logout();
+    await this.presentToast('Sesión cerrada correctamente.', 'success');
+    await this.router.navigate(['/login'], { replaceUrl: true });
+  }
+
   /**
-   * Toast de notificación
+   * Solicita permiso con explicación previa al usuario cuando aún no ha sido concedido ni denegado.
    */
+  private async ensurePermissionWithContext(peripheral: 'camera' | 'location'): Promise<boolean> {
+    const status =
+      peripheral === 'camera'
+        ? await this.permissionService.getCameraPermissionStatus()
+        : await this.permissionService.getLocationPermissionStatus();
+
+    if (status === 'granted') {
+      return true;
+    }
+
+    if (status === 'denied') {
+      await this.showDeniedPermissionAlert(peripheral === 'camera' ? 'cámara' : 'ubicación GPS');
+      return false;
+    }
+
+    const rationale =
+      peripheral === 'camera'
+        ? {
+            header: 'Permiso de Cámara',
+            message:
+              'La aplicación requiere acceso a tu cámara para capturar imágenes y adjuntarlas a esta tarea. Puedes rechazarlo y registrar la tarea sin foto.',
+          }
+        : {
+            header: 'Permiso de Ubicación (GPS)',
+            message:
+              'La aplicación usará tu ubicación GPS solo para registrar las coordenadas de esta tarea. Puedes continuar sin adjuntar ubicación.',
+          };
+
+    const accepted = await this.showRationaleDialog(rationale.header, rationale.message);
+    if (!accepted) {
+      await this.presentToast('Puedes continuar registrando tu tarea sin este periférico.', 'warning');
+      return false;
+    }
+
+    const grantedState =
+      peripheral === 'camera'
+        ? await this.permissionService.requestCameraPermission()
+        : await this.permissionService.requestLocationPermission();
+
+    if (grantedState === 'denied') {
+      await this.showDeniedPermissionAlert(peripheral === 'camera' ? 'cámara' : 'ubicación GPS');
+      return false;
+    }
+
+    return true;
+  }
+
+  private async showRationaleDialog(header: string, message: string): Promise<boolean> {
+    return await new Promise<boolean>((resolve) => {
+      void this.alertController
+        .create({
+          header,
+          message,
+          buttons: [
+            {
+              text: 'Ahora no',
+              role: 'cancel',
+              handler: () => resolve(false),
+            },
+            {
+              text: 'Permitir acceso',
+              handler: () => resolve(true),
+            },
+          ],
+        })
+        .then((alert) => {
+          void alert.onDidDismiss().then((ev) => {
+            if (ev.role === 'backdrop' || ev.role === 'cancel') {
+              resolve(false);
+            }
+          });
+          void alert.present();
+        });
+    });
+  }
+
+  private async showDeniedPermissionAlert(peripheralLabel: string): Promise<void> {
+    const alert = await this.alertController.create({
+      header: 'Permiso Denegado',
+      message: `El acceso a ${peripheralLabel} fue denegado. Para activarlo, habilita el permiso en los ajustes del navegador o dispositivo. De todas formas puedes seguir creando y editando tareas normalmente.`,
+      buttons: ['Entendido'],
+    });
+    await alert.present();
+  }
+
+  private escapeHtml(text: string): string {
+    return text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
   private async presentToast(message: string, color: 'success' | 'warning' | 'danger'): Promise<void> {
     const toast = await this.toastController.create({
       message,
       duration: 2200,
       color,
-      position: 'bottom'
+      position: 'bottom',
     });
     await toast.present();
   }

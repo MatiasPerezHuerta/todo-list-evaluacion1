@@ -1,6 +1,7 @@
 {
   "name": "todo-list-evaluacion1",
-  "app_id": "",
-  "type": "angular",
-  "integrations": {}
+  "integrations": {
+    "capacitor": {}
+  },
+  "type": "angular"
 }

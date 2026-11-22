@@ -1,4 +1,3 @@
-<!-- Menú Lateral Institucional (Cumple Requisito de 'Menús' en Rúbrica) -->
 <ion-menu side="start" contentId="main-content">
   <ion-header>
     <ion-toolbar color="primary">
@@ -12,6 +11,16 @@
       <h3>IP San Sebastián</h3>
       <p>Desarrollo de Aplicaciones Móviles</p>
     </div>
+
+    @if (currentUser) {
+      <div class="menu-user-card">
+        <ion-icon name="person-circle-outline" color="primary"></ion-icon>
+        <div class="menu-user-info">
+          <strong>{{ currentUser.fullName }}</strong>
+          <span>{{ currentUser.email }}</span>
+        </div>
+      </div>
+    }
 
     <ion-list lines="none" class="menu-list">
       <ion-list-header>
@@ -37,7 +46,7 @@
       </ion-item>
 
       <ion-list-header class="ion-margin-top">
-        <ion-label>Opciones Generales</ion-label>
+        <ion-label>Cuenta y Sistema</ion-label>
       </ion-list-header>
 
       <ion-item button (click)="showAbout()">
@@ -45,33 +54,35 @@
         <ion-label>Acerca de la App</ion-label>
       </ion-item>
 
-      <ion-item button (click)="confirmClearAll()" lines="none">
+      <ion-item button (click)="confirmClearAll()">
         <ion-icon slot="start" name="trash-outline" color="danger"></ion-icon>
-        <ion-label color="danger">Limpiar Todas las Tareas</ion-label>
+        <ion-label color="danger">Limpiar Mis Tareas</ion-label>
+      </ion-item>
+
+      <ion-item button (click)="logout()" lines="none">
+        <ion-icon slot="start" name="log-out-outline" color="primary"></ion-icon>
+        <ion-label>Cerrar Sesión</ion-label>
       </ion-item>
     </ion-list>
   </ion-content>
 </ion-menu>
 
-<!-- Contenido Principal Enlazado al Menú -->
 <div class="ion-page" id="main-content">
   <ion-header [translucent]="true">
     <ion-toolbar color="primary">
-      <!-- Botón de Menú Hamburguesa (Componente ion-menu-button) -->
       <ion-buttons slot="start">
         <ion-menu-button></ion-menu-button>
       </ion-buttons>
 
-      <div class="toolbar-brand">
-        <img src="assets/logo.png" alt="Logo IP San Sebastián" class="header-logo" />
-      </div>
-
       <ion-title>
-        To-Do List
+        <div class="toolbar-title-row">
+          <img src="assets/logo.png" alt="Logo IP San Sebastián" class="header-logo" />
+          <span>To-Do List</span>
+        </div>
       </ion-title>
 
       <ion-badge slot="end" color="secondary" class="header-badge">
-        {{ pendingCount }} pendientes
+        {{ pendingCount }} pend.
       </ion-badge>
     </ion-toolbar>
   </ion-header>
@@ -83,13 +94,16 @@
       </ion-toolbar>
     </ion-header>
 
-    <!-- Banner Institucional Superior -->
     <div class="institution-banner">
       <span class="inst-name">INSTITUTO PROFESIONAL SAN SEBASTIÁN</span>
-      <span class="inst-course">Desarrollo de Aplicaciones Móviles • Evaluación 1</span>
+      <span class="inst-course">
+        Unidad 2 • Periféricos y API Interna
+        @if (currentUser) {
+          · {{ currentUser.fullName }}
+        }
+      </span>
     </div>
 
-    <!-- Formulario para Registrar Nueva Tarea (Requisito Unidad 1) -->
     <ion-card class="form-card">
       <ion-card-header>
         <ion-card-title class="card-title">
@@ -99,12 +113,11 @@
       </ion-card-header>
 
       <ion-card-content>
-        <!-- Campo Título con ion-input y límite defensivo -->
         <ion-item lines="inset" class="form-item">
           <ion-input
             label="Título de la tarea"
             labelPlacement="stacked"
-            placeholder="Ej: Instalar Ionic CLI y dependencias"
+            placeholder="Ej: Inspeccionar servidor en terreno"
             [(ngModel)]="newTitle"
             (keyup.enter)="addTask()"
             maxlength="100"
@@ -112,19 +125,92 @@
           ></ion-input>
         </ion-item>
 
-        <!-- Campo Descripción con ion-input y límite defensivo -->
         <ion-item lines="inset" class="form-item">
           <ion-input
             label="Descripción detallada"
             labelPlacement="stacked"
-            placeholder="Ej: Completar la configuración del proyecto para la evaluación"
+            placeholder="Ej: Tomar foto del tablero y registrar coordenadas"
             [(ngModel)]="newDescription"
             (keyup.enter)="addTask()"
             maxlength="500"
           ></ion-input>
         </ion-item>
 
-        <!-- Botón para Guardar Tarea -->
+        <div class="peripheral-actions">
+          <ion-button
+            fill="outline"
+            color="primary"
+            class="peripheral-btn"
+            [disabled]="isCapturingPhoto"
+            (click)="capturePhoto('new')"
+          >
+            @if (isCapturingPhoto) {
+              <ion-spinner slot="start" name="crescent"></ion-spinner>
+            } @else {
+              <ion-icon slot="start" name="camera-outline"></ion-icon>
+            }
+            {{ newPhoto ? 'Cambiar Foto' : 'Tomar Foto' }}
+          </ion-button>
+
+          <ion-button
+            fill="outline"
+            color="primary"
+            class="peripheral-btn"
+            [disabled]="isCapturingLocation"
+            (click)="captureLocation('new')"
+          >
+            @if (isCapturingLocation) {
+              <ion-spinner slot="start" name="crescent"></ion-spinner>
+            } @else {
+              <ion-icon slot="start" name="location-outline"></ion-icon>
+            }
+            {{ newLocation ? 'Actualizar GPS' : 'Capturar GPS' }}
+          </ion-button>
+        </div>
+
+        @if (newPhoto || newLocation) {
+          <div class="attachment-preview-box">
+            @if (newPhoto) {
+              <div class="photo-preview-row">
+                <img [src]="newPhoto.dataUrl" alt="Vista previa capturada" class="draft-thumb" />
+                <div class="attachment-meta">
+                  <strong>Fotografía adjunta</strong>
+                  <span>{{ newPhoto.format | uppercase }} · {{ formatPhotoSize(newPhoto.sizeBytes) }}</span>
+                </div>
+                <ion-button
+                  fill="clear"
+                  color="danger"
+                  size="small"
+                  (click)="removeAttachment('new', 'photo')"
+                  aria-label="Quitar fotografía"
+                >
+                  <ion-icon slot="icon-only" name="close-circle-outline"></ion-icon>
+                </ion-button>
+              </div>
+            }
+
+            @if (newLocation) {
+              <div class="location-preview-row">
+                <ion-icon name="location-outline" color="primary" class="gps-pin"></ion-icon>
+                <div class="attachment-meta">
+                  <strong>Ubicación GPS registrada</strong>
+                  <span>{{ formatCoordinates(newLocation) }}</span>
+                  <small>Precisión: {{ getAccuracyLabel(newLocation.accuracy) }}</small>
+                </div>
+                <ion-button
+                  fill="clear"
+                  color="danger"
+                  size="small"
+                  (click)="removeAttachment('new', 'location')"
+                  aria-label="Quitar ubicación"
+                >
+                  <ion-icon slot="icon-only" name="close-circle-outline"></ion-icon>
+                </ion-button>
+              </div>
+            }
+          </div>
+        }
+
         <ion-button
           expand="block"
           color="primary"
@@ -137,7 +223,6 @@
       </ion-card-content>
     </ion-card>
 
-    <!-- Navegador por Segmentos (Cumple Requisito de 'Navegadores' en Rúbrica) -->
     <div class="segment-container">
       <ion-segment [(ngModel)]="currentFilter" color="primary" class="task-segment">
         <ion-segment-button value="all">
@@ -152,7 +237,6 @@
       </ion-segment>
     </div>
 
-    <!-- Encabezado de la Sección de Lista -->
     <div class="list-section-header">
       <h3>
         Mis Tareas
@@ -164,71 +248,100 @@
       </div>
     </div>
 
-    <!-- Estado Vacío cuando no hay tareas -->
-    <div *ngIf="filteredTasks.length === 0" class="empty-state">
-      <ion-icon name="clipboard-outline" class="empty-icon"></ion-icon>
-      <h4>No hay tareas en esta vista</h4>
-      <p *ngIf="currentFilter === 'all'">Agrega tu primera tarea utilizando el formulario superior.</p>
-      <p *ngIf="currentFilter === 'pending'">¡Excelente! No tienes tareas pendientes por realizar.</p>
-      <p *ngIf="currentFilter === 'completed'">Aún no has completado ninguna tarea.</p>
-    </div>
+    @if (filteredTasks.length === 0) {
+      <div class="empty-state">
+        <ion-icon name="clipboard-outline" class="empty-icon"></ion-icon>
+        <h4>No hay tareas en esta vista</h4>
+        @if (currentFilter === 'all') {
+          <p>Agrega tu primera tarea utilizando el formulario superior.</p>
+        }
+        @if (currentFilter === 'pending') {
+          <p>No tienes tareas pendientes por realizar.</p>
+        }
+        @if (currentFilter === 'completed') {
+          <p>Aún no has completado ninguna tarea.</p>
+        }
+      </div>
+    } @else {
+      <ion-list class="task-list">
+        @for (task of filteredTasks; track task.id) {
+          <ion-item
+            class="task-item"
+            [class.completed]="task.completed"
+            lines="full"
+          >
+            <ion-checkbox
+              slot="start"
+              [checked]="task.completed"
+              (ionChange)="toggleComplete(task)"
+              color="success"
+              aria-label="Marcar como completada"
+            ></ion-checkbox>
 
-    <!-- Lista de Tareas con ion-list e ion-item -->
-    <ion-list *ngIf="filteredTasks.length > 0" class="task-list">
-      <ion-item
-        *ngFor="let task of filteredTasks"
-        class="task-item"
-        [class.completed]="task.completed"
-        lines="full"
-      >
-        <!-- Checkbox para marcar estado completado -->
-        <ion-checkbox
-          slot="start"
-          [checked]="task.completed"
-          (ionChange)="toggleComplete(task)"
-          color="success"
-          aria-label="Marcar como completada"
-        ></ion-checkbox>
+            <ion-label class="task-label">
+              <h2 class="task-title" [class.task-done]="task.completed">
+                {{ task.title }}
+              </h2>
+              <p class="task-description">
+                {{ task.description || 'Sin descripción adicional.' }}
+              </p>
 
-        <!-- Información de la Tarea: Título y Descripción -->
-        <ion-label class="task-label">
-          <h2 class="task-title" [class.task-done]="task.completed">
-            {{ task.title }}
-          </h2>
-          <p class="task-description">
-            {{ task.description || 'Sin descripción adicional.' }}
-          </p>
-          <ion-note class="task-date">
-            <ion-icon name="time-outline"></ion-icon>
-            {{ task.createdAt | date:'short' }}
-          </ion-note>
-        </ion-label>
+              @if (task.photo || task.location) {
+                <div class="task-peripherals">
+                  @if (task.photo) {
+                    <button
+                      type="button"
+                      class="task-thumb-btn"
+                      (click)="openPhotoPreview(task)"
+                      aria-label="Ver fotografía adjunta"
+                    >
+                      <img [src]="task.photo.dataUrl" alt="Evidencia de tarea" class="task-thumb-img" />
+                      <span class="thumb-hint">
+                        <ion-icon name="expand-outline"></ion-icon>
+                        Ver foto
+                      </span>
+                    </button>
+                  }
 
-        <!-- Botón para Editar Tarea -->
-        <ion-button
-          slot="end"
-          fill="clear"
-          color="primary"
-          (click)="openEditModal(task)"
-          title="Editar tarea"
-        >
-          <ion-icon slot="icon-only" name="create-outline"></ion-icon>
-        </ion-button>
+                  @if (task.location) {
+                    <div class="gps-chip">
+                      <ion-icon name="location-outline"></ion-icon>
+                      <span>{{ formatCoordinates(task.location) }} · {{ getAccuracyLabel(task.location.accuracy) }}</span>
+                    </div>
+                  }
+                </div>
+              }
 
-        <!-- Botón para Eliminar Tarea -->
-        <ion-button
-          slot="end"
-          fill="clear"
-          color="danger"
-          (click)="confirmDelete(task)"
-          title="Eliminar tarea"
-        >
-          <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
-        </ion-button>
-      </ion-item>
-    </ion-list>
+              <ion-note class="task-date">
+                <ion-icon name="time-outline"></ion-icon>
+                {{ task.createdAt | date:'short' }}
+              </ion-note>
+            </ion-label>
 
-    <!-- Modal de Edición de Tarea -->
+            <ion-button
+              slot="end"
+              fill="clear"
+              color="primary"
+              (click)="openEditModal(task)"
+              title="Editar tarea"
+            >
+              <ion-icon slot="icon-only" name="create-outline"></ion-icon>
+            </ion-button>
+
+            <ion-button
+              slot="end"
+              fill="clear"
+              color="danger"
+              (click)="confirmDelete(task)"
+              title="Eliminar tarea"
+            >
+              <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+            </ion-button>
+          </ion-item>
+        }
+      </ion-list>
+    }
+
     <ion-modal [isOpen]="isEditModalOpen" (didDismiss)="closeEditModal()">
       <ng-template>
         <ion-header>
@@ -262,6 +375,61 @@
             ></ion-input>
           </ion-item>
 
+          <div class="peripheral-actions ion-margin-bottom">
+            <ion-button
+              fill="outline"
+              color="primary"
+              class="peripheral-btn"
+              [disabled]="isCapturingPhoto"
+              (click)="capturePhoto('edit')"
+            >
+              <ion-icon slot="start" name="camera-outline"></ion-icon>
+              {{ editPhoto ? 'Reemplazar Foto' : 'Adjuntar Foto' }}
+            </ion-button>
+
+            <ion-button
+              fill="outline"
+              color="primary"
+              class="peripheral-btn"
+              [disabled]="isCapturingLocation"
+              (click)="captureLocation('edit')"
+            >
+              <ion-icon slot="start" name="location-outline"></ion-icon>
+              {{ editLocation ? 'Actualizar GPS' : 'Capturar GPS' }}
+            </ion-button>
+          </div>
+
+          @if (editPhoto || editLocation) {
+            <div class="attachment-preview-box ion-margin-bottom">
+              @if (editPhoto) {
+                <div class="photo-preview-row">
+                  <img [src]="editPhoto.dataUrl" alt="Foto de la tarea" class="draft-thumb" />
+                  <div class="attachment-meta">
+                    <strong>Fotografía adjunta</strong>
+                    <span>{{ formatPhotoSize(editPhoto.sizeBytes) }}</span>
+                  </div>
+                  <ion-button fill="clear" color="danger" size="small" (click)="removeAttachment('edit', 'photo')">
+                    <ion-icon slot="icon-only" name="close-circle-outline"></ion-icon>
+                  </ion-button>
+                </div>
+              }
+
+              @if (editLocation) {
+                <div class="location-preview-row">
+                  <ion-icon name="location-outline" color="primary" class="gps-pin"></ion-icon>
+                  <div class="attachment-meta">
+                    <strong>Ubicación GPS</strong>
+                    <span>{{ formatCoordinates(editLocation) }}</span>
+                    <small>{{ getAccuracyLabel(editLocation.accuracy) }}</small>
+                  </div>
+                  <ion-button fill="clear" color="danger" size="small" (click)="removeAttachment('edit', 'location')">
+                    <ion-icon slot="icon-only" name="close-circle-outline"></ion-icon>
+                  </ion-button>
+                </div>
+              }
+            </div>
+          }
+
           <ion-button
             expand="block"
             color="secondary"
@@ -282,6 +450,50 @@
             Cancelar
           </ion-button>
         </ion-content>
+      </ng-template>
+    </ion-modal>
+
+    <ion-modal [isOpen]="previewTask !== null" (didDismiss)="closePhotoPreview()">
+      <ng-template>
+        <ion-header>
+          <ion-toolbar color="primary">
+            <ion-title>Detalle de Evidencia</ion-title>
+            <ion-buttons slot="end">
+              <ion-button (click)="closePhotoPreview()">
+                <ion-icon slot="icon-only" name="close-outline"></ion-icon>
+              </ion-button>
+            </ion-buttons>
+          </ion-toolbar>
+        </ion-header>
+
+        @if (previewTask) {
+          <ion-content class="ion-padding modal-content">
+            <h3 class="preview-title">{{ previewTask.title }}</h3>
+            @if (previewTask.photo) {
+              <img
+                [src]="previewTask.photo.dataUrl"
+                alt="Evidencia completa de la tarea"
+                class="full-preview-image"
+              />
+            }
+
+            <div class="preview-details">
+              @if (previewTask.photo) {
+                <p>
+                  <strong>Captura:</strong> {{ previewTask.photo.capturedAt | date:'medium' }}
+                  ({{ formatPhotoSize(previewTask.photo.sizeBytes) }})
+                </p>
+              }
+              @if (previewTask.location) {
+                <p>
+                  <strong>Coordenadas GPS:</strong> {{ formatCoordinates(previewTask.location) }}
+                  <br />
+                  <strong>Precisión:</strong> {{ getAccuracyLabel(previewTask.location.accuracy) }}
+                </p>
+              }
+            </div>
+          </ion-content>
+        }
       </ng-template>
     </ion-modal>
   </ion-content>

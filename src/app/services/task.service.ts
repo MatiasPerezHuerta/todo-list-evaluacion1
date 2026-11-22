@@ -1,171 +1,327 @@
-import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
-import { Task } from '../models/task.model';
+import { inject, Injectable, OnDestroy } from '@angular/core';
+import { BehaviorSubject, Observable, Subscription } from 'rxjs';
+import { Task, TaskLocation, TaskPhoto } from '../models/task.model';
+import { AuthService } from './auth.service';
+import { StorageService } from './storage.service';
+
+const STORAGE_PREFIX = 'ipss_todo_tasks_v2_';
+const LEGACY_EV1_STORAGE_KEY = 'ciisa_todo_tasks';
+const VALID_DATA_URL_REGEX = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i;
+
+export interface CreateTaskInput {
+  title: string;
+  description: string;
+  photo?: TaskPhoto;
+  location?: TaskLocation;
+}
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
-export class TaskService {
-  private readonly STORAGE_KEY = 'ciisa_todo_tasks';
+export class TaskService implements OnDestroy {
+  private storageService = inject(StorageService);
+  private authService = inject(AuthService);
+
   private tasksSubject = new BehaviorSubject<Task[]>([]);
   public tasks$: Observable<Task[]> = this.tasksSubject.asObservable();
 
+  private activeUserId: string | null = null;
+  private pendingLoadPromise: Promise<void> = Promise.resolve();
+  private sessionSubscription: Subscription;
+
   constructor() {
-    this.loadTasks();
-  }
-
-  /**
-   * Genera un identificador seguro y único combinando crypto.randomUUID con fallback.
-   */
-  private generateUniqueId(): string {
-    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-      return crypto.randomUUID();
-    }
-    return `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-  }
-
-  /**
-   * Carga y valida defensivamente las tareas desde localStorage para evitar crashes por datos corruptos.
-   */
-  private loadTasks(): void {
-    try {
-      const stored = localStorage.getItem(this.STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) {
-          const validatedTasks: Task[] = parsed
-            .filter(item => item && typeof item.title === 'string' && item.title.trim().length > 0)
-            .map(item => ({
-              id: item.id ? String(item.id) : this.generateUniqueId(),
-              title: String(item.title).trim().substring(0, 100),
-              description: item.description ? String(item.description).trim().substring(0, 500) : '',
-              completed: Boolean(item.completed),
-              createdAt: item.createdAt ? new Date(item.createdAt) : new Date()
-            }));
-
-          this.tasksSubject.next(validatedTasks);
-          return;
-        }
+    this.sessionSubscription = this.authService.session$.subscribe((session) => {
+      const nextUserId = session?.userId ?? null;
+      if (nextUserId === this.activeUserId) {
+        return;
       }
-    } catch (error) {
-      console.error('Error de seguridad o lectura en localStorage:', error);
-    }
-
-    // Tareas iniciales de ejemplo con caracteres UTF-8 limpios
-    const initialTasks: Task[] = [
-      {
-        id: '1',
-        title: 'Instalar Ionic CLI y Node.js',
-        description: 'Configurar el entorno de desarrollo según el instructivo de la Unidad 1.',
-        completed: true,
-        createdAt: new Date()
-      },
-      {
-        id: '2',
-        title: 'Construir interfaz de usuario To-Do List',
-        description: 'Implementar ion-header, ion-content, ion-list, ion-item, ion-input, ion-button, ion-menu e ion-segment.',
-        completed: false,
-        createdAt: new Date()
-      },
-      {
-        id: '3',
-        title: 'Elaborar informe técnico Evaluación 1',
-        description: 'Documentar la arquitectura MVC, componentes UI, estándares M3/HIG y capturas de pantalla de la app.',
-        completed: false,
-        createdAt: new Date()
-      }
-    ];
-
-    this.saveTasks(initialTasks);
+      this.activeUserId = nextUserId;
+      this.pendingLoadPromise = this.loadTasksForActiveUser(nextUserId);
+    });
   }
 
-  /**
-   * Guarda de forma segura las tareas en localStorage con manejo de cuota.
-   */
-  private saveTasks(tasks: Task[]): void {
-    try {
-      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(tasks));
-    } catch (error) {
-      console.error('Error al guardar tareas en localStorage (posible cuota excedida):', error);
-    }
-    this.tasksSubject.next(tasks);
+  ngOnDestroy(): void {
+    this.sessionSubscription.unsubscribe();
   }
 
-  /**
-   * Retorna una copia inmutable de las tareas actuales.
-   */
   public getTasks(): Task[] {
     return [...this.tasksSubject.getValue()];
   }
 
   /**
-   * Agrega una nueva tarea validando límites de longitud para prevenir DoS en UI.
+   * Fuerza la recarga de tareas del usuario autenticado (útil en pruebas e inicialización).
    */
-  public addTask(title: string, description: string): Task {
-    const sanitizedTitle = title.trim().substring(0, 100);
-    const sanitizedDesc = description ? description.trim().substring(0, 500) : '';
+  public async refreshTasks(): Promise<void> {
+    await this.pendingLoadPromise;
+    this.pendingLoadPromise = this.loadTasksForActiveUser(this.activeUserId);
+    await this.pendingLoadPromise;
+  }
 
+  /**
+   * Crea y persiste una tarea asociada exclusivamente al usuario autenticado.
+   */
+  public async addTask(input: CreateTaskInput): Promise<Task | null> {
+    await this.pendingLoadPromise;
+    const userId = this.authService.getCurrentSession()?.userId ?? this.activeUserId;
+    if (!userId) {
+      return null;
+    }
+
+    const sanitizedTitle = input.title.trim().substring(0, 100);
+    if (!sanitizedTitle) {
+      return null;
+    }
+
+    const sanitizedDesc = input.description ? input.description.trim().substring(0, 500) : '';
     const newTask: Task = {
       id: this.generateUniqueId(),
+      userId,
       title: sanitizedTitle,
       description: sanitizedDesc,
       completed: false,
-      createdAt: new Date()
+      createdAt: new Date().toISOString(),
+      photo: this.sanitizePhoto(input.photo),
+      location: this.sanitizeLocation(input.location),
     };
 
-    const currentTasks = this.getTasks();
-    const updatedTasks = [newTask, ...currentTasks];
-    this.saveTasks(updatedTasks);
-    return newTask;
+    const updatedTasks = [newTask, ...this.getTasks()];
+    const saved = await this.saveTasksForUser(userId, updatedTasks);
+    return saved ? newTask : null;
   }
 
   /**
-   * Actualiza una tarea existente asegurando integridad de datos.
+   * Actualiza una tarea existente asegurando propiedad del usuario e integridad de adjuntos.
    */
-  public updateTask(updatedTask: Task): void {
+  public async updateTask(updatedTask: Task): Promise<boolean> {
+    await this.pendingLoadPromise;
+    const userId = this.authService.getCurrentSession()?.userId ?? this.activeUserId;
+    if (!userId || updatedTask.userId !== userId) {
+      return false;
+    }
+
     const currentTasks = this.getTasks();
-    const index = currentTasks.findIndex(t => t.id === updatedTask.id);
-    if (index !== -1) {
-      const sanitized: Task = {
-        ...updatedTask,
-        title: updatedTask.title.trim().substring(0, 100),
-        description: updatedTask.description ? updatedTask.description.trim().substring(0, 500) : ''
-      };
-      const updatedList = [...currentTasks];
-      updatedList[index] = sanitized;
-      this.saveTasks(updatedList);
+    const index = currentTasks.findIndex((t) => t.id === updatedTask.id);
+    if (index === -1) {
+      return false;
+    }
+
+    const sanitizedTitle = updatedTask.title.trim().substring(0, 100);
+    if (!sanitizedTitle) {
+      return false;
+    }
+
+    const sanitized: Task = {
+      ...updatedTask,
+      title: sanitizedTitle,
+      description: updatedTask.description ? updatedTask.description.trim().substring(0, 500) : '',
+      photo: this.sanitizePhoto(updatedTask.photo),
+      location: this.sanitizeLocation(updatedTask.location),
+    };
+
+    const updatedList = [...currentTasks];
+    updatedList[index] = sanitized;
+    return await this.saveTasksForUser(userId, updatedList);
+  }
+
+  public async deleteTask(id: string): Promise<boolean> {
+    await this.pendingLoadPromise;
+    const userId = this.authService.getCurrentSession()?.userId ?? this.activeUserId;
+    if (!userId) {
+      return false;
+    }
+
+    const filteredTasks = this.getTasks().filter((t) => t.id !== id);
+    return await this.saveTasksForUser(userId, filteredTasks);
+  }
+
+  public async toggleComplete(id: string): Promise<boolean> {
+    await this.pendingLoadPromise;
+    const userId = this.authService.getCurrentSession()?.userId ?? this.activeUserId;
+    if (!userId) {
+      return false;
+    }
+
+    const currentTasks = this.getTasks();
+    const taskIndex = currentTasks.findIndex((t) => t.id === id);
+    if (taskIndex === -1) {
+      return false;
+    }
+
+    const updatedList = [...currentTasks];
+    updatedList[taskIndex] = {
+      ...updatedList[taskIndex],
+      completed: !updatedList[taskIndex].completed,
+    };
+    return await this.saveTasksForUser(userId, updatedList);
+  }
+
+  public async clearAllTasks(): Promise<boolean> {
+    await this.pendingLoadPromise;
+    const userId = this.authService.getCurrentSession()?.userId ?? this.activeUserId;
+    if (!userId) {
+      return false;
+    }
+    return await this.saveTasksForUser(userId, []);
+  }
+
+  private async loadTasksForActiveUser(expectedUserId: string | null): Promise<void> {
+    if (!expectedUserId) {
+      this.tasksSubject.next([]);
+      return;
+    }
+
+    const storageKey = `${STORAGE_PREFIX}${expectedUserId}`;
+    const rawStored = await this.storageService.getRaw(storageKey);
+
+    if (this.activeUserId !== expectedUserId) {
+      return;
+    }
+
+    if (rawStored !== null) {
+      const parsed = await this.storageService.getJson<unknown>(storageKey, []);
+      if (this.activeUserId !== expectedUserId) {
+        return;
+      }
+      const validated = this.sanitizeStoredList(parsed, expectedUserId);
+      this.tasksSubject.next(validated);
+      return;
+    }
+
+    // Migra las tareas previas de EV1 al usuario demo la primera vez que inicia en U2.
+    if (expectedUserId === 'demo-matias-ipss') {
+      const migrated = this.tryMigrateLegacyTasks(expectedUserId);
+      const initialList = migrated.length > 0 ? migrated : this.createStarterTasks(expectedUserId);
+      await this.saveTasksForUser(expectedUserId, initialList);
+      return;
+    }
+
+    await this.saveTasksForUser(expectedUserId, []);
+  }
+
+  private tryMigrateLegacyTasks(userId: string): Task[] {
+    if (typeof localStorage === 'undefined') {
+      return [];
+    }
+    try {
+      const legacyRaw = localStorage.getItem(LEGACY_EV1_STORAGE_KEY);
+      if (!legacyRaw) {
+        return [];
+      }
+      const parsed = JSON.parse(legacyRaw);
+      return this.sanitizeStoredList(parsed, userId);
+    } catch {
+      return [];
     }
   }
 
-  /**
-   * Elimina una tarea por su ID.
-   */
-  public deleteTask(id: string): void {
-    const currentTasks = this.getTasks();
-    const filteredTasks = currentTasks.filter(t => t.id !== id);
-    this.saveTasks(filteredTasks);
+  private createStarterTasks(userId: string): Task[] {
+    const now = new Date().toISOString();
+    return [
+      {
+        id: 'seed-ev2-1',
+        userId,
+        title: 'Probar captura de cámara en tarea',
+        description: 'Verificar permiso incremental y vista previa de fotografía adjunta.',
+        completed: false,
+        createdAt: now,
+      },
+      {
+        id: 'seed-ev2-2',
+        userId,
+        title: 'Registrar ubicación GPS actual',
+        description: 'Validar latitud, longitud y precisión en metros al guardar una tarea.',
+        completed: false,
+        createdAt: now,
+      },
+    ];
   }
 
-  /**
-   * Alterna el estado de completado.
-   */
-  public toggleComplete(id: string): void {
-    const currentTasks = this.getTasks();
-    const taskIndex = currentTasks.findIndex(t => t.id === id);
-    if (taskIndex !== -1) {
-      const updatedList = [...currentTasks];
-      updatedList[taskIndex] = {
-        ...updatedList[taskIndex],
-        completed: !updatedList[taskIndex].completed
-      };
-      this.saveTasks(updatedList);
+  private async saveTasksForUser(userId: string, tasks: Task[]): Promise<boolean> {
+    const storageKey = `${STORAGE_PREFIX}${userId}`;
+    const ok = await this.storageService.setJson(storageKey, tasks);
+    if (ok) {
+      this.tasksSubject.next(tasks);
     }
+    return ok;
   }
 
-  /**
-   * Limpia todas las tareas (acción de administración / menú).
-   */
-  public clearAllTasks(): void {
-    this.saveTasks([]);
+  private sanitizeStoredList(raw: unknown, userId: string): Task[] {
+    if (!Array.isArray(raw)) {
+      return [];
+    }
+
+    return raw
+      .filter(
+        (item): item is Record<string, unknown> =>
+          Boolean(item) &&
+          typeof item === 'object' &&
+          typeof (item as Record<string, unknown>)['title'] === 'string' &&
+          String((item as Record<string, unknown>)['title']).trim().length > 0
+      )
+      .map((item) => ({
+        id: typeof item['id'] === 'string' && item['id'] ? item['id'] : this.generateUniqueId(),
+        userId,
+        title: String(item['title']).trim().substring(0, 100),
+        description:
+          typeof item['description'] === 'string' ? item['description'].trim().substring(0, 500) : '',
+        completed: Boolean(item['completed']),
+        createdAt:
+          typeof item['createdAt'] === 'string' && item['createdAt']
+            ? item['createdAt']
+            : new Date().toISOString(),
+        photo: this.sanitizePhoto(item['photo'] as TaskPhoto | undefined),
+        location: this.sanitizeLocation(item['location'] as TaskLocation | undefined),
+      }));
+  }
+
+  private sanitizePhoto(photo: TaskPhoto | undefined): TaskPhoto | undefined {
+    if (!photo || typeof photo.dataUrl !== 'string') {
+      return undefined;
+    }
+    const cleanUrl = photo.dataUrl.trim();
+    if (!VALID_DATA_URL_REGEX.test(cleanUrl)) {
+      return undefined;
+    }
+    return {
+      dataUrl: cleanUrl,
+      format: typeof photo.format === 'string' ? photo.format.substring(0, 12) : 'jpeg',
+      capturedAt:
+        typeof photo.capturedAt === 'string' ? photo.capturedAt : new Date().toISOString(),
+      sizeBytes: Number.isFinite(photo.sizeBytes) && photo.sizeBytes > 0 ? photo.sizeBytes : 0,
+    };
+  }
+
+  private sanitizeLocation(location: TaskLocation | undefined): TaskLocation | undefined {
+    if (!location) {
+      return undefined;
+    }
+    const { latitude, longitude, accuracy } = location;
+    if (
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      !Number.isFinite(accuracy) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      longitude < -180 ||
+      longitude > 180 ||
+      accuracy < 0
+    ) {
+      return undefined;
+    }
+    return {
+      latitude: Number(latitude.toFixed(6)),
+      longitude: Number(longitude.toFixed(6)),
+      accuracy: Math.round(accuracy),
+      capturedAt:
+        typeof location.capturedAt === 'string' ? location.capturedAt : new Date().toISOString(),
+      source: 'gps',
+    };
+  }
+
+  private generateUniqueId(): string {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    return `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
   }
 }

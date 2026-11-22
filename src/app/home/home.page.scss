@@ -1,39 +1,40 @@
-.toolbar-brand {
+.toolbar-title-row {
   display: flex;
   align-items: center;
-  padding-left: 6px;
+  gap: 8px;
 }
 
 .header-logo {
-  height: 34px;
+  height: 28px;
   width: auto;
   object-fit: contain;
   background: #ffffff;
   border-radius: 6px;
   padding: 2px 4px;
+  flex-shrink: 0;
 }
 
 .header-badge {
-  margin-right: 12px;
+  margin-right: 10px;
   font-weight: 700;
   border-radius: 12px;
   padding: 4px 10px;
   --background: #D0B57C;
   --color: #0E2B40;
+  white-space: nowrap;
 }
 
-/* Menú Lateral Institucional */
 .menu-content {
   --background: #ffffff;
 }
 
 .menu-brand {
   text-align: center;
-  padding: 20px 10px 14px 10px;
+  padding: 16px 10px 14px 10px;
   border-bottom: 1px solid #e2e8f0;
 
   .menu-logo {
-    height: 70px;
+    height: 64px;
     width: auto;
     object-fit: contain;
     margin-bottom: 8px;
@@ -49,8 +50,46 @@
   p {
     margin: 4px 0 0 0;
     font-size: 0.8rem;
-    color: #D0B57C;
+    color: #b79f6d;
     font-weight: 600;
+  }
+}
+
+.menu-user-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+
+  ion-icon {
+    font-size: 2rem;
+    flex-shrink: 0;
+  }
+
+  .menu-user-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+
+    strong {
+      font-size: 0.88rem;
+      color: #0E2B40;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    span {
+      font-size: 0.75rem;
+      color: #64748b;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
 }
 
@@ -59,6 +98,7 @@
 
   ion-item {
     --border-radius: 8px;
+    --min-height: 48px;
     margin-bottom: 4px;
     font-size: 0.92rem;
     font-weight: 600;
@@ -71,14 +111,12 @@
   }
 }
 
-/* Fondo Blanco Puro Institucional */
 .main-content,
 .modal-content {
   --background: #ffffff;
   background: #ffffff;
 }
 
-/* Banner Institucional Superior */
 .institution-banner {
   text-align: center;
   padding: 8px 12px;
@@ -97,12 +135,11 @@
     display: block;
     font-size: 0.75rem;
     font-weight: 600;
-    color: #D0B57C;
+    color: #b79f6d;
     margin-top: 2px;
   }
 }
 
-/* Card del Formulario */
 .form-card {
   margin: 0 0 16px 0;
   border-radius: 16px;
@@ -129,19 +166,84 @@
   --color: #0E2B40;
 }
 
+.peripheral-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 6px;
+
+  .peripheral-btn {
+    margin: 0;
+    min-height: 48px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    --border-radius: 10px;
+  }
+}
+
+.attachment-preview-box {
+  margin-top: 12px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.photo-preview-row,
+.location-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.draft-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid #cbd5e1;
+  flex-shrink: 0;
+}
+
+.gps-pin {
+  font-size: 1.6rem;
+  flex-shrink: 0;
+}
+
+.attachment-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+
+  strong {
+    font-size: 0.84rem;
+    color: #0E2B40;
+  }
+
+  span,
+  small {
+    font-size: 0.76rem;
+    color: #475569;
+  }
+}
+
 .save-btn {
   --border-radius: 10px;
   font-weight: 700;
-  height: 46px;
+  min-height: 48px;
   letter-spacing: 0.3px;
 }
 
 .save-modal-btn {
   font-weight: 700;
+  min-height: 48px;
   color: #0E2B40;
 }
 
-/* Navegador por Segmentos (Pestañas) */
 .segment-container {
   margin: 6px 0 12px 0;
 
@@ -154,14 +256,15 @@
       --color: #64748b;
       --color-checked: #0E2B40;
       --indicator-color: #ffffff;
-      font-size: 0.82rem;
+      --padding-start: 4px;
+      --padding-end: 4px;
+      font-size: 0.76rem;
       font-weight: 700;
-      min-height: 38px;
+      min-height: 44px;
     }
   }
 }
 
-/* Encabezado de la Sección de Lista */
 .list-section-header {
   display: flex;
   justify-content: space-between;
@@ -175,7 +278,7 @@
     color: #0E2B40;
 
     .task-counter {
-      color: #D0B57C;
+      color: #b79f6d;
       font-size: 0.92rem;
       font-weight: 600;
     }
@@ -193,7 +296,6 @@
   }
 }
 
-/* Estado Vacío */
 .empty-state {
   text-align: center;
   padding: 36px 16px;
@@ -222,7 +324,6 @@
   }
 }
 
-/* Lista de Tareas */
 .task-list {
   background: transparent;
   padding: 0;
@@ -237,7 +338,7 @@
   transition: all 0.25s ease;
 
   &.completed {
-    opacity: 0.75;
+    opacity: 0.78;
     --background: #fbfcfd;
   }
 
@@ -264,6 +365,59 @@
       line-height: 1.35;
     }
 
+    .task-peripherals {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      margin: 8px 0;
+    }
+
+    .task-thumb-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px 4px 4px;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      cursor: pointer;
+
+      .task-thumb-img {
+        width: 40px;
+        height: 40px;
+        border-radius: 6px;
+        object-fit: cover;
+      }
+
+      .thumb-hint {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #0E2B40;
+      }
+    }
+
+    .gps-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #eef4f8;
+      color: #0E2B40;
+      font-size: 0.74rem;
+      font-weight: 600;
+
+      ion-icon {
+        font-size: 0.9rem;
+        color: #0E2B40;
+      }
+    }
+
     .task-date {
       display: flex;
       align-items: center;
@@ -275,6 +429,38 @@
         font-size: 0.85rem;
         color: #D0B57C;
       }
+    }
+  }
+}
+
+.preview-title {
+  margin: 0 0 12px 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #0E2B40;
+}
+
+.full-preview-image {
+  width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.preview-details {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  font-size: 0.86rem;
+  color: #0E2B40;
+
+  p {
+    margin: 0 0 8px 0;
+    &:last-child {
+      margin-bottom: 0;
     }
   }
 }
