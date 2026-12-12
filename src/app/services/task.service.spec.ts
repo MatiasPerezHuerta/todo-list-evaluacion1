@@ -130,4 +130,30 @@ describe('TaskService (Integración multiusuario y periféricos)', () => {
     await taskService.deleteTask(task.id);
     expect(taskService.getTasks().length).toBe(0);
   });
+
+  it('should migrate legacy EV1 tasks once for demo user and keep empty state after clearAllTasks', async () => {
+    localStorage.setItem(
+      'ciisa_todo_tasks',
+      JSON.stringify([
+        {
+          id: 'ev1-1',
+          title: 'Tarea heredada EV1',
+          description: 'Migración automática',
+          completed: true,
+          createdAt: '2026-11-01T12:00:00.000Z',
+        },
+      ])
+    );
+
+    await authService.login('matias.perez@ipss.cl', 'Ipss2026!');
+    await taskService.refreshTasks();
+    expect(taskService.getTasks().length).toBe(1);
+    expect(taskService.getTasks()[0].title).toBe('Tarea heredada EV1');
+
+    await taskService.clearAllTasks();
+    expect(taskService.getTasks().length).toBe(0);
+
+    await taskService.refreshTasks();
+    expect(taskService.getTasks().length).toBe(0);
+  });
 });

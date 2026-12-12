@@ -46,6 +46,12 @@ describe('GeolocationService', () => {
 
     expect(result.ok).toBe(true);
     expect(result.quality).toBe('high');
+    expect(service.classifyAccuracy(15)).toBe('high');
+    expect(service.classifyAccuracy(60)).toBe('medium');
+    expect(service.classifyAccuracy(180)).toBe('low');
+    expect(service.getAccuracyLabel(12)).toBe('Alta (±12 m)');
+    expect(service.getAccuracyLabel(60)).toBe('Media (±60 m)');
+    expect(service.getAccuracyLabel(180)).toBe('Baja (±180 m)');
     expect(result.location).toEqual({
       latitude: -33.44889,
       longitude: -70.669265,

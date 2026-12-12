@@ -3,11 +3,13 @@ import { CameraResultType, CameraSource } from '@capacitor/camera';
 import { CameraCaptureResult } from '../models/peripheral.model';
 import { TaskPhoto } from '../models/task.model';
 import { CAPACITOR_CAMERA } from './capacitor-adapters';
+import { DiagnosticsService } from './diagnostics.service';
 import { PermissionService } from './permission.service';
 
 const VALID_IMAGE_DATA_URL_REGEX = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i;
 const MAX_STORED_BYTES = 1_500_000;
 const OPTIMIZE_THRESHOLD_BYTES = 180_000;
+const IMAGE_DECODE_TIMEOUT_MS = 5_000;
 
 @Injectable({
   providedIn: 'root',
@@ -15,6 +17,7 @@ const OPTIMIZE_THRESHOLD_BYTES = 180_000;
 export class CameraService {
   private permissionService = inject(PermissionService);
   private camera = inject(CAPACITOR_CAMERA);
+  private diagnostics = inject(DiagnosticsService);
 
   /**
    * Captura una imagen desde la cámara validando permisos incrementales, formato y peso final.
@@ -22,6 +25,7 @@ export class CameraService {
   public async captureTaskPhoto(source: CameraSource = CameraSource.Camera): Promise<CameraCaptureResult> {
     const currentStatus = await this.permissionService.getCameraPermissionStatus();
     if (currentStatus === 'denied') {
+      this.diagnostics.warn('IPSS_CAMERA', 'Captura abortada por permiso de cámara denegado');
       return {
         ok: false,
         errorCode: 'PERMISSION_DENIED',
@@ -32,6 +36,7 @@ export class CameraService {
     if (currentStatus === 'prompt') {
       const requested = await this.permissionService.requestCameraPermission();
       if (requested === 'denied') {
+        this.diagnostics.warn('IPSS_CAMERA', 'Usuario rechazó permiso de cámara');
         return {
           ok: false,
           errorCode: 'PERMISSION_DENIED',
@@ -51,6 +56,7 @@ export class CameraService {
 
       const rawDataUrl = captured.dataUrl?.trim() ?? '';
       if (!this.isValidImageDataUrl(rawDataUrl)) {
+        this.diagnostics.warn('IPSS_SEC', 'Carga útil de imagen inválida o MIME no permitido');
         return {
           ok: false,
           errorCode: 'INVALID_DATA',
@@ -58,7 +64,12 @@ export class CameraService {
         };
       }
 
-      const optimizedDataUrl = await this.optimizeDataUrl(rawDataUrl);
+      const initialBytes = this.estimateDataUrlBytes(rawDataUrl);
+      const optimizedDataUrl = await this.diagnostics.measureAsync(
+        'IPSS_PERF',
+        'optimizeDataUrl',
+        () => this.optimizeDataUrl(rawDataUrl)
+      );
       const sizeBytes = this.estimateDataUrlBytes(optimizedDataUrl);
 
       if (sizeBytes > MAX_STORED_BYTES) {
@@ -76,6 +87,11 @@ export class CameraService {
         sizeBytes,
       };
 
+      this.diagnostics.info('IPSS_CAMERA', 'Fotografía capturada y optimizada', {
+        initialBytes,
+        finalBytes: sizeBytes,
+        format: photo.format,
+      });
       return { ok: true, photo };
     } catch (error) {
       return this.mapCaptureError(error);
@@ -116,7 +132,7 @@ export class CameraService {
   }
 
   /**
-   * Reduce resolución y compresión JPEG en navegador para evitar agotar la cuota de almacenamiento local.
+   * Reduce resolución y compresión JPEG liberando memoria del canvas tras exportar.
    */
   private async optimizeDataUrl(dataUrl: string): Promise<string> {
     if (
@@ -129,30 +145,50 @@ export class CameraService {
 
     return await new Promise<string>((resolve) => {
       const img = new Image();
+      let settled = false;
+      const timerId = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          resolve(dataUrl);
+        }
+      }, IMAGE_DECODE_TIMEOUT_MS);
+
+      const finish = (value: string) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        clearTimeout(timerId);
+        resolve(value);
+      };
+
       img.onload = () => {
+        const canvas = document.createElement('canvas');
         try {
           const maxSide = 960;
           const scale = Math.min(1, maxSide / Math.max(img.width || maxSide, img.height || maxSide));
           const targetWidth = Math.max(1, Math.round(img.width * scale));
           const targetHeight = Math.max(1, Math.round(img.height * scale));
 
-          const canvas = document.createElement('canvas');
           canvas.width = targetWidth;
           canvas.height = targetHeight;
           const ctx = canvas.getContext('2d');
           if (!ctx) {
-            resolve(dataUrl);
+            finish(dataUrl);
             return;
           }
 
           ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
           const compressed = canvas.toDataURL('image/jpeg', 0.72);
-          resolve(this.isValidImageDataUrl(compressed) ? compressed : dataUrl);
+          finish(this.isValidImageDataUrl(compressed) ? compressed : dataUrl);
         } catch {
-          resolve(dataUrl);
+          finish(dataUrl);
+        } finally {
+          canvas.width = 0;
+          canvas.height = 0;
         }
       };
-      img.onerror = () => resolve(dataUrl);
+      img.onerror = () => finish(dataUrl);
       img.src = dataUrl;
     });
   }
@@ -171,6 +207,7 @@ export class CameraService {
       normalized.includes('dismiss') ||
       normalized.includes('no image')
     ) {
+      this.diagnostics.info('IPSS_CAMERA', 'Captura cancelada por el usuario');
       return {
         ok: false,
         errorCode: 'CANCELLED',
@@ -183,6 +220,7 @@ export class CameraService {
       normalized.includes('denied') ||
       normalized.includes('notallowed')
     ) {
+      this.diagnostics.warn('IPSS_CAMERA', 'Acceso a cámara denegado por navegador o sistema');
       return {
         ok: false,
         errorCode: 'PERMISSION_DENIED',
@@ -190,6 +228,7 @@ export class CameraService {
       };
     }
 
+    this.diagnostics.error('IPSS_CAMERA', 'Fallo de hardware o cámara no disponible', { reason: raw });
     return {
       ok: false,
       errorCode: 'UNAVAILABLE',

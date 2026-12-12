@@ -9,16 +9,16 @@
     <div class="brand-header">
       <img src="assets/logo.png" alt="Logo Instituto Profesional San Sebastián" class="brand-logo" />
       <h1>Instituto Profesional San Sebastián</h1>
-      <p>Desarrollo de Aplicaciones Móviles • Unidad 2</p>
+      <p>Desarrollo de Aplicaciones Móviles • Unidad 3</p>
     </div>
 
     <ion-card class="auth-card">
       <ion-card-header>
-        <ion-segment [(ngModel)]="authMode" (ionChange)="onModeChange()" color="primary">
-          <ion-segment-button value="login">
+        <ion-segment [(ngModel)]="authMode" (ionChange)="onModeChange()" color="primary" data-testid="auth-mode-segment">
+          <ion-segment-button value="login" data-testid="tab-login">
             <ion-label>Iniciar Sesión</ion-label>
           </ion-segment-button>
-          <ion-segment-button value="register">
+          <ion-segment-button value="register" data-testid="tab-register">
             <ion-label>Crear Cuenta</ion-label>
           </ion-segment-button>
         </ion-segment>
@@ -30,6 +30,7 @@
             <ion-item lines="inset" class="auth-input-item">
               <ion-icon slot="start" name="person-outline" color="primary"></ion-icon>
               <ion-input
+                data-testid="register-fullname"
                 name="fullName"
                 label="Nombre completo"
                 labelPlacement="stacked"
@@ -44,6 +45,7 @@
           <ion-item lines="inset" class="auth-input-item">
             <ion-icon slot="start" name="mail-outline" color="primary"></ion-icon>
             <ion-input
+              data-testid="login-email"
               name="email"
               type="email"
               label="Correo electrónico"
@@ -58,6 +60,7 @@
           <ion-item lines="inset" class="auth-input-item">
             <ion-icon slot="start" name="lock-closed-outline" color="primary"></ion-icon>
             <ion-input
+              data-testid="login-password"
               name="password"
               [type]="showPassword ? 'text' : 'password'"
               label="Contraseña"
@@ -83,6 +86,7 @@
             <ion-item lines="inset" class="auth-input-item">
               <ion-icon slot="start" name="lock-closed-outline" color="primary"></ion-icon>
               <ion-input
+                data-testid="register-confirm-password"
                 name="confirmPassword"
                 [type]="showPassword ? 'text' : 'password'"
                 label="Confirmar contraseña"
@@ -96,12 +100,13 @@
           }
 
           @if (errorMessage) {
-            <div class="error-banner" role="alert">
+            <div class="error-banner" role="alert" data-testid="login-error">
               {{ errorMessage }}
             </div>
           }
 
           <ion-button
+            data-testid="login-submit"
             expand="block"
             type="submit"
             color="primary"
@@ -118,7 +123,7 @@
 
         <div class="security-note">
           <ion-icon name="shield-checkmark-outline" color="secondary"></ion-icon>
-          <span>Autenticación local offline con hash SHA-256 y aislamiento por usuario.</span>
+          <span>Autenticación local offline con PBKDF2, cifrado AES-GCM y bloqueo anti fuerza bruta.</span>
         </div>
 
         @if (authMode === 'login') {
@@ -127,7 +132,7 @@
               <strong>Cuenta demo precargada:</strong>
               <span>matias.perez@ipss.cl / Ipss2026!</span>
             </div>
-            <ion-button fill="outline" size="small" color="secondary" (click)="fillDemoCredentials()">
+            <ion-button fill="outline" size="small" color="secondary" (click)="fillDemoCredentials()" data-testid="demo-fill-btn">
               Rellenar
             </ion-button>
           </div>

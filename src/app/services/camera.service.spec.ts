@@ -90,4 +90,22 @@ describe('CameraService', () => {
     expect(result.ok).toBe(false);
     expect(result.errorCode).toBe('INVALID_DATA');
   });
+
+  it('should handle rejected prompt permission, hardware errors and format sizes cleanly', async () => {
+    vi.spyOn(permissionService, 'getCameraPermissionStatus').mockResolvedValueOnce('prompt');
+    vi.spyOn(permissionService, 'requestCameraPermission').mockResolvedValueOnce('denied');
+    const deniedPrompt = await service.captureTaskPhoto();
+    expect(deniedPrompt.ok).toBe(false);
+    expect(deniedPrompt.errorCode).toBe('PERMISSION_DENIED');
+
+    vi.spyOn(permissionService, 'getCameraPermissionStatus').mockResolvedValueOnce('granted');
+    vi.mocked(mockCamera.getPhoto).mockRejectedValueOnce(new Error('Camera hardware unavailable'));
+    const unavailable = await service.captureTaskPhoto();
+    expect(unavailable.ok).toBe(false);
+    expect(unavailable.errorCode).toBe('UNAVAILABLE');
+
+    expect(service.formatPhotoSize(0)).toBe('0 KB');
+    expect(service.formatPhotoSize(512)).toBe('512 B');
+    expect(service.formatPhotoSize(2048)).toBe('2 KB');
+  });
 });

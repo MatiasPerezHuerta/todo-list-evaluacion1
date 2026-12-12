@@ -1,7 +1,8 @@
 .toolbar-title-row {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
+  vertical-align: middle;
 }
 
 .header-logo {
@@ -463,4 +464,98 @@
       margin-bottom: 0;
     }
   }
+}
+
+.diagnostics-summary-card {
+  padding: 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-top: 3px solid #D0B57C;
+  margin-bottom: 12px;
+
+  .diag-row {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 8px;
+    font-size: 0.82rem;
+
+    strong {
+      color: #0E2B40;
+    }
+
+    span {
+      color: #475569;
+    }
+  }
+}
+
+.diag-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+
+  .diag-metric {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 6px 4px;
+    text-align: center;
+
+    strong {
+      display: block;
+      font-size: 0.92rem;
+      color: #0E2B40;
+    }
+
+    span {
+      font-size: 0.68rem;
+      color: #64748b;
+    }
+  }
+}
+
+.diag-segment {
+  margin-bottom: 10px;
+}
+
+.diag-log-list {
+  background: transparent;
+}
+
+.diag-log-item {
+  --background: #ffffff;
+  --padding-start: 6px;
+
+  .diag-log-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+
+  .diag-duration {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #0E2B40;
+  }
+
+  .diag-msg {
+    font-size: 0.84rem;
+    color: #0E2B40;
+    margin: 2px 0;
+  }
+
+  .diag-time {
+    font-size: 0.72rem;
+    color: #64748b;
+  }
+}
+
+.diag-empty {
+  text-align: center;
+  padding: 20px 12px;
+  color: #64748b;
+  font-size: 0.85rem;
 }

@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { AccuracyQuality, GeolocationCaptureResult } from '../models/peripheral.model';
 import { TaskLocation } from '../models/task.model';
 import { CAPACITOR_GEOLOCATION } from './capacitor-adapters';
+import { DiagnosticsService } from './diagnostics.service';
 import { PermissionService } from './permission.service';
 
 @Injectable({
@@ -10,6 +11,7 @@ import { PermissionService } from './permission.service';
 export class GeolocationService {
   private permissionService = inject(PermissionService);
   private geolocation = inject(CAPACITOR_GEOLOCATION);
+  private diagnostics = inject(DiagnosticsService);
 
   /**
    * Obtiene la posición GPS actual validando permisos, rango físico y precisión de lectura.
@@ -17,6 +19,7 @@ export class GeolocationService {
   public async captureCurrentLocation(): Promise<GeolocationCaptureResult> {
     const currentStatus = await this.permissionService.getLocationPermissionStatus();
     if (currentStatus === 'denied') {
+      this.diagnostics.warn('IPSS_GEO', 'Lectura GPS omitida por permiso denegado');
       return {
         ok: false,
         errorCode: 'PERMISSION_DENIED',
@@ -27,6 +30,7 @@ export class GeolocationService {
     if (currentStatus === 'prompt') {
       const requested = await this.permissionService.requestLocationPermission();
       if (requested === 'denied') {
+        this.diagnostics.warn('IPSS_GEO', 'Usuario rechazó permiso de ubicación GPS');
         return {
           ok: false,
           errorCode: 'PERMISSION_DENIED',
@@ -36,14 +40,17 @@ export class GeolocationService {
     }
 
     try {
-      const position = await this.geolocation.getCurrentPosition({
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 30000,
-      });
+      const position = await this.diagnostics.measureAsync('IPSS_GEO', 'getCurrentPosition', () =>
+        this.geolocation.getCurrentPosition({
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 30000,
+        })
+      );
 
       const coords = position?.coords;
       if (!coords || !this.areCoordinatesValid(coords.latitude, coords.longitude, coords.accuracy)) {
+        this.diagnostics.warn('IPSS_GEO', 'Coordenadas GPS fuera de rango físico o inválidas');
         return {
           ok: false,
           errorCode: 'INVALID_DATA',
@@ -60,10 +67,16 @@ export class GeolocationService {
         source: 'gps',
       };
 
+      const quality = this.classifyAccuracy(normalizedAccuracy);
+      this.diagnostics.info('IPSS_GEO', 'Ubicación GPS registrada', {
+        accuracy: normalizedAccuracy,
+        quality,
+      });
+
       return {
         ok: true,
         location,
-        quality: this.classifyAccuracy(normalizedAccuracy),
+        quality,
       };
     } catch (error) {
       return this.mapGeolocationError(error);
@@ -130,6 +143,7 @@ export class GeolocationService {
       normalized.includes('denied') ||
       normalized.includes('notallowed')
     ) {
+      this.diagnostics.warn('IPSS_GEO', 'Acceso GPS denegado por navegador o sistema');
       return {
         ok: false,
         errorCode: 'PERMISSION_DENIED',
@@ -138,6 +152,7 @@ export class GeolocationService {
     }
 
     if (numericCode === 3 || normalized.includes('timeout')) {
+      this.diagnostics.warn('IPSS_GEO', 'Timeout de señal GPS al solicitar posición');
       return {
         ok: false,
         errorCode: 'TIMEOUT',
@@ -145,6 +160,7 @@ export class GeolocationService {
       };
     }
 
+    this.diagnostics.error('IPSS_GEO', 'Sensor GPS no disponible', { reason: raw });
     return {
       ok: false,
       errorCode: 'UNAVAILABLE',

@@ -1,9 +1,10 @@
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import { AlertController, MenuController, ToastController } from '@ionic/angular/lazy';
+import { AlertController, MenuController, ToastController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   addOutline,
+  bugOutline,
   cameraOutline,
   checkmarkCircle,
   checkmarkCircleOutline,
@@ -19,8 +20,12 @@ import {
   logOutOutline,
   menuOutline,
   personCircleOutline,
+  pulseOutline,
   refreshOutline,
   saveOutline,
+  shieldCheckmarkOutline,
+  speedometerOutline,
+  terminalOutline,
   timeOutline,
   trashOutline,
   warningOutline,
@@ -30,6 +35,11 @@ import { Task, TaskFilter, TaskLocation, TaskPhoto } from '../models/task.model'
 import { UserSession } from '../models/user.model';
 import { AuthService } from '../services/auth.service';
 import { CameraService } from '../services/camera.service';
+import {
+  DiagnosticEntry,
+  DiagnosticSummary,
+  DiagnosticsService,
+} from '../services/diagnostics.service';
 import { GeolocationService } from '../services/geolocation.service';
 import { PermissionService } from '../services/permission.service';
 import { TaskService } from '../services/task.service';
@@ -61,15 +71,20 @@ export class HomePage implements OnInit, OnDestroy {
 
   public previewTask: Task | null = null;
 
+  public isDiagnosticsModalOpen = false;
+  public diagnosticsFilter: 'all' | 'warn' | 'error' = 'all';
+
   private taskService = inject(TaskService);
   private authService = inject(AuthService);
   private cameraService = inject(CameraService);
   private geolocationService = inject(GeolocationService);
   private permissionService = inject(PermissionService);
+  private diagnosticsService = inject(DiagnosticsService);
   private toastController = inject(ToastController);
   private alertController = inject(AlertController);
   private menuController = inject(MenuController);
   private router = inject(Router);
+  private cdr = inject(ChangeDetectorRef);
 
   private taskSubscription?: Subscription;
   private sessionSubscription?: Subscription;
@@ -77,6 +92,7 @@ export class HomePage implements OnInit, OnDestroy {
   constructor() {
     addIcons({
       addOutline,
+      bugOutline,
       cameraOutline,
       trashOutline,
       createOutline,
@@ -93,8 +109,12 @@ export class HomePage implements OnInit, OnDestroy {
       logOutOutline,
       menuOutline,
       personCircleOutline,
+      pulseOutline,
       informationCircleOutline,
       refreshOutline,
+      shieldCheckmarkOutline,
+      speedometerOutline,
+      terminalOutline,
       warningOutline,
       expandOutline,
     });
@@ -103,10 +123,12 @@ export class HomePage implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.sessionSubscription = this.authService.session$.subscribe((session) => {
       this.currentUser = session;
+      this.cdr.markForCheck();
     });
 
     this.taskSubscription = this.taskService.tasks$.subscribe((tasksList) => {
       this.tasks = tasksList;
+      this.cdr.markForCheck();
     });
   }
 
@@ -131,6 +153,22 @@ export class HomePage implements OnInit, OnDestroy {
 
   get completedCount(): number {
     return this.tasks.filter((t) => t.completed).length;
+  }
+
+  get diagnosticEntries(): DiagnosticEntry[] {
+    const level = this.diagnosticsFilter === 'all' ? undefined : this.diagnosticsFilter;
+    return [...this.diagnosticsService.getEntries(undefined, level)].reverse();
+  }
+
+  get diagnosticSummary(): DiagnosticSummary {
+    return this.diagnosticsService.getSummary();
+  }
+
+  get platformModeLabel(): string {
+    if (typeof document !== 'undefined' && document.documentElement.classList.contains('ios')) {
+      return 'iOS Cupertino (mode=ios)';
+    }
+    return 'Android Material Design (mode=md)';
   }
 
   public formatPhotoSize(bytes: number): string {
@@ -179,6 +217,7 @@ export class HomePage implements OnInit, OnDestroy {
       await this.presentToast('Fotografía adjuntada correctamente.', 'success');
     } finally {
       this.isCapturingPhoto = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -218,6 +257,7 @@ export class HomePage implements OnInit, OnDestroy {
       );
     } finally {
       this.isCapturingLocation = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -266,12 +306,16 @@ export class HomePage implements OnInit, OnDestroy {
     this.newDescription = '';
     this.newPhoto = undefined;
     this.newLocation = undefined;
+    this.cdr.markForCheck();
 
     await this.presentToast('Tarea guardada en el dispositivo.', 'success');
   }
 
   public async toggleComplete(task: Task): Promise<void> {
-    await this.taskService.toggleComplete(task.id);
+    const updated = await this.taskService.toggleComplete(task.id);
+    if (!updated) {
+      await this.presentToast('No se pudo actualizar el estado de la tarea.', 'danger');
+    }
   }
 
   public openEditModal(task: Task): void {
@@ -320,6 +364,7 @@ export class HomePage implements OnInit, OnDestroy {
       }
 
       this.closeEditModal();
+      this.cdr.markForCheck();
       await this.presentToast('Tarea actualizada correctamente.', 'success');
     }
   }
@@ -332,6 +377,23 @@ export class HomePage implements OnInit, OnDestroy {
 
   public closePhotoPreview(): void {
     this.previewTask = null;
+  }
+
+  public async openDiagnosticsModal(): Promise<void> {
+    await this.menuController.close();
+    this.diagnosticsService.info('IPSS_PERF', 'Panel de diagnóstico abierto', {
+      platformMode: this.platformModeLabel,
+    });
+    this.isDiagnosticsModalOpen = true;
+    this.cdr.markForCheck();
+  }
+
+  public closeDiagnosticsModal(): void {
+    this.isDiagnosticsModalOpen = false;
+  }
+
+  public clearDiagnosticsLogs(): void {
+    this.diagnosticsService.clear();
   }
 
   public async confirmDelete(task: Task): Promise<void> {
@@ -348,11 +410,7 @@ export class HomePage implements OnInit, OnDestroy {
           text: 'Eliminar',
           role: 'destructive',
           handler: () => {
-            void this.taskService.deleteTask(task.id).then((deleted) => {
-              if (deleted) {
-                void this.presentToast('Tarea eliminada con éxito.', 'danger');
-              }
-            });
+            void this.executeDeleteTask(task.id);
           },
         },
       ],
@@ -374,9 +432,9 @@ export class HomePage implements OnInit, OnDestroy {
       message: `
         <p><strong>Asignatura:</strong> Desarrollo de Aplicaciones Móviles</p>
         <p><strong>Docente:</strong> Boris Marcelo Belmar Muñoz</p>
-        <p><strong>Evaluación:</strong> Unidad N° 2 (Periféricos y API Interna)</p>
-        <p><strong>Stack:</strong> Ionic + Angular + Capacitor (Camera, Geolocation, Preferences)</p>
-        <p><strong>Seguridad:</strong> Auth Local SHA-256 + Permisos Incrementales + Sanitización XSS</p>
+        <p><strong>Evaluación:</strong> Unidad N° 3 (Emulación, Depuración y QA Automatizado)</p>
+        <p><strong>Stack:</strong> Ionic 9 Standalone + Angular 22 + Capacitor 8</p>
+        <p><strong>Seguridad:</strong> PBKDF2-SHA256 + Cifrado AES-GCM-256 + Sanitización XSS</p>
       `,
       buttons: ['Aceptar'],
     });
@@ -394,11 +452,7 @@ export class HomePage implements OnInit, OnDestroy {
           text: 'Limpiar Todo',
           role: 'destructive',
           handler: () => {
-            void this.taskService.clearAllTasks().then((cleared) => {
-              if (cleared) {
-                void this.presentToast('Tus tareas fueron eliminadas.', 'danger');
-              }
-            });
+            void this.executeClearAllTasks();
           },
         },
       ],
@@ -411,6 +465,26 @@ export class HomePage implements OnInit, OnDestroy {
     await this.authService.logout();
     await this.presentToast('Sesión cerrada correctamente.', 'success');
     await this.router.navigate(['/login'], { replaceUrl: true });
+  }
+
+  private async executeDeleteTask(taskId: string): Promise<void> {
+    const deleted = await this.taskService.deleteTask(taskId);
+    if (deleted) {
+      await this.presentToast('Tarea eliminada con éxito.', 'danger');
+      return;
+    }
+    this.diagnosticsService.error('IPSS_TASK', 'No se pudo eliminar la tarea', { taskId });
+    await this.presentToast('No se pudo eliminar la tarea del dispositivo.', 'warning');
+  }
+
+  private async executeClearAllTasks(): Promise<void> {
+    const cleared = await this.taskService.clearAllTasks();
+    if (cleared) {
+      await this.presentToast('Tus tareas fueron eliminadas.', 'danger');
+      return;
+    }
+    this.diagnosticsService.error('IPSS_TASK', 'Fallo al limpiar tareas de la cuenta activa');
+    await this.presentToast('No se pudieron limpiar las tareas.', 'warning');
   }
 
   /**
@@ -464,32 +538,49 @@ export class HomePage implements OnInit, OnDestroy {
   }
 
   private async showRationaleDialog(header: string, message: string): Promise<boolean> {
-    return await new Promise<boolean>((resolve) => {
-      void this.alertController
-        .create({
-          header,
-          message,
-          buttons: [
-            {
-              text: 'Ahora no',
-              role: 'cancel',
-              handler: () => resolve(false),
-            },
-            {
-              text: 'Permitir acceso',
-              handler: () => resolve(true),
-            },
-          ],
-        })
-        .then((alert) => {
-          void alert.onDidDismiss().then((ev) => {
-            if (ev.role === 'backdrop' || ev.role === 'cancel') {
-              resolve(false);
-            }
+    try {
+      return await new Promise<boolean>((resolve) => {
+        let settled = false;
+        const finish = (accepted: boolean) => {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          resolve(accepted);
+        };
+
+        void this.alertController
+          .create({
+            header,
+            message,
+            buttons: [
+              {
+                text: 'Ahora no',
+                role: 'cancel',
+                handler: () => finish(false),
+              },
+              {
+                text: 'Permitir acceso',
+                handler: () => finish(true),
+              },
+            ],
+          })
+          .then((alert) => {
+            void alert.onDidDismiss().then(() => {
+              finish(false);
+            });
+            return alert.present();
+          })
+          .catch((err) => {
+            this.diagnosticsService.error('IPSS_PERF', 'Error al abrir diálogo de permiso', {
+              reason: err instanceof Error ? err.message : String(err),
+            });
+            finish(false);
           });
-          void alert.present();
-        });
-    });
+      });
+    } catch {
+      return false;
+    }
   }
 
   private async showDeniedPermissionAlert(peripheralLabel: string): Promise<void> {
@@ -511,12 +602,16 @@ export class HomePage implements OnInit, OnDestroy {
   }
 
   private async presentToast(message: string, color: 'success' | 'warning' | 'danger'): Promise<void> {
-    const toast = await this.toastController.create({
-      message,
-      duration: 2200,
-      color,
-      position: 'bottom',
-    });
-    await toast.present();
+    try {
+      const toast = await this.toastController.create({
+        message,
+        duration: 2200,
+        color,
+        position: 'bottom',
+      });
+      await toast.present();
+    } catch {
+      // Ignora fallo de overlay si la vista ya fue destruida durante navegación rápida.
+    }
   }
 }

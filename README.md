@@ -1,4 +1,4 @@
-# To-Do List IPSS — Evaluación Sumativa Unidad N° 2
+# To-Do List IPSS — Evaluación Sumativa Unidad N° 3
 
 <div align="center">
   <img src="src/assets/logo.png" alt="Logo Instituto Profesional San Sebastián" width="180"/>
@@ -7,157 +7,139 @@
   <em>Escuela de Informática y Telecomunicaciones</em><br><br>
   <strong>Asignatura:</strong> Desarrollo de Aplicaciones Móviles (IF206IINF / IF303CIINF)<br>
   <strong>Estudiante:</strong> Matías Felipe Pérez Huerta (RUT: 17.740.754-2)<br>
-  <strong>Carrera:</strong> Analista Programador (2° Año / 3° Trimestre)<br>
+  <strong>Carrera / Nivel:</strong> Técnico en Programación y Análisis de Sistemas / Analista Programador — 6.° Trimestre<br>
   <strong>Docente:</strong> Boris Marcelo Belmar Muñoz<br>
   <strong>Repositorio Git:</strong> <a href="https://github.com/MatiasPerezHuerta/todo-list-evaluacion1">https://github.com/MatiasPerezHuerta/todo-list-evaluacion1</a>
 </div>
 
 ---
 
-## 1. Alcance y Continuidad desde la Unidad 1
+## 1. Alcance y Continuidad (U1 → U2 → U3)
 
-Esta segunda entrega extiende directamente el proyecto de la Unidad 1 (`todo-list-evaluacion1`) manteniendo el stack **Ionic (`@ionic/angular` 9) + Angular 22 + TypeScript 6** e integrando **Capacitor 8** para conectar la aplicación con las APIs internas del dispositivo móvil.
+Esta tercera entrega consolida la evolución del proyecto base `todo-list-evaluacion1` bajo el stack **Ionic (`@ionic/angular` 9) + Angular 22 + TypeScript 6 + Capacitor 8**, priorizando las directrices entregadas por el docente en las sesiones sincrónicas de la Unidad 3: pirámide de pruebas automatizadas con cobertura medible, depuración sistemática de errores reales, endurecimiento criptográfico local y validación multiplataforma en navegadores/emuladores con almacenamiento offline.
 
-Siguiendo la indicación explícita del docente para esta evaluación (*"Solo se va a evaluar la conexión con API interna del dispositivo, no la conexión con APIs externas"*), todo el flujo opera de manera local y sin depender de servicios web remotos. La aplicación conserva la identidad visual institucional (fondo blanco `#FFFFFF`, azul marino `#0E2B40` y dorado `#D0B57C`), código en inglés e interfaz en español.
-
-### Mejoras respecto a la Unidad 1
-- **Autenticación local multiusuario:** pantalla de ingreso y registro con aislamiento estricto de tareas por cuenta y persistencia de sesión.
-- **Periféricos del dispositivo:** captura de fotografías con `@capacitor/camera` (respaldada en navegador con `@ionic/pwa-elements`) y obtención de coordenadas GPS con `@capacitor/geolocation`.
-- **Gestión incremental de permisos:** verificación previa de estado, cuadro de diálogo explicativo antes de solicitar acceso al sistema y continuidad funcional cuando el usuario rechaza un permiso.
-- **Almacenamiento local con Capacitor:** migración desde `localStorage` hacia `@capacitor/preferences` con validación defensiva de datos e imágenes comprimidas.
-- **Batería de pruebas automatizadas:** 10 archivos de prueba y 33 casos unitarios y de integración ejecutados con **Vitest 5.0.5**.
-- **Ajustes visuales detectados en EV1:** se corrigió la superposición del título `To-Do List` junto al logo en la barra superior y el recorte de la pestaña `Pendientes` dentro de `ion-segment` en anchos de 412 px.
+La aplicación conserva intactas todas las capacidades construidas en las Unidades 1 y 2: identidad visual institucional IPSS (`#FFFFFF`, `#0E2B40`, `#D0B57C`), interfaz en español, código y pruebas en inglés, autenticación local multiusuario (`matias.perez@ipss.cl` / `Ipss2026!`), aislamiento estricto de datos por cuenta, navegación de pila con `replaceUrl`, captura fotográfica (`@capacitor/camera` + `@ionic/pwa-elements`) y geolocalización GPS (`@capacitor/geolocation`) con permisos incrementales.
 
 ---
 
-## 2. Arquitectura y Principios de Diseño
+## 2. Depuración, Estabilización y Rendimiento (EV3)
 
-La aplicación mantiene la separación MVC/MVVM organizada por responsabilidades. Para que los servicios puedan probarse de forma aislada sin acoplarse directamente a los `Proxy` nativos de Capacitor, las llamadas a `Preferences`, `Camera` y `Geolocation` se encapsulan tras `InjectionToken` definidos en `src/app/services/capacitor-adapters.ts` (inversión de dependencias).
+Durante la auditoría técnica y las pruebas en emulación multiplataforma se detectaron y resolvieron ocho defectos reales:
+
+1. **Timeouts en runner de pruebas (`[vitest-pool-runner]`):** Vitest 5 lanzaba procesos `forks` en paralelo sobre almacenamiento sincronizado (`G:\`), provocando bloqueos en los workers. Se creó `vitest-base.config.mts` con `pool: 'threads'`, `maxWorkers: 1`, `fileParallelism: false` y reportero `coverage` V8, enlazado desde `angular.json`.
+2. **Actualizaciones asíncronas sin refresco en Angular 22 Zoneless:** Al operar sin `zone.js` (`"polyfills": []`), las mutaciones posteriores a `await` (`authService.login`, `cameraService`, `geolocationService`, `taskService`) o suscripciones `BehaviorSubject` no marcaban la vista para re-renderizar. Se inyectó `ChangeDetectorRef.markForCheck()` en `LoginPage` y `HomePage`.
+3. **Advertencias de deprecación y compatibilidad:** Se migraron las importaciones heredadas de `@ionic/angular/lazy` (`IonicModule.forRoot()`) hacia `provideIonicAngular({ innerHTMLTemplatesEnabled: true })` y componentes standalone de `@ionic/angular` 9, además de actualizar `.browserslistrc` a versiones vigentes (`Chrome >=120`, `iOS >=17`, `Safari >=17`).
+4. **Renderizado de alertas HTML y XSS:** Con Ionic 9 por defecto (`innerHTMLTemplatesEnabled: false`), las alertas mostraban etiquetas literales (`<strong>`, `&lt;`). Se habilitó el soporte controlado preservando la sanitización estricta vía `escapeHtml()` en `HomePage.confirmDelete()`.
+5. **Barra superior transparente en emulación iOS Cupertino:** La combinación `<ion-header [translucent]="true">` y `<ion-header collapse="condense">` ocultaba en modo `ios` el fondo `#0E2B40`, el logo y el botón hamburguesa al abrir la pantalla. Se unificó la cabecera fija institucional en `home.page.html` y se ajustó `.toolbar-title-row` en `home.page.scss`, reduciendo además los nodos DOM y layouts iniciales.
+6. **Race condition en arranque de `TaskService`:** El constructor refrescaba tareas antes de completar la carga inicial de sesión en `AuthService`. Se añadió `authService.ensureInitialized()` para sincronizar el arranque.
+7. **Gestión de memoria en compresión de cámara:** `CameraService` libera explícitamente el lienzo (`canvas.width = 0; canvas.height = 0`) y aplica un timeout de 5 s al decodificar imágenes.
+8. **Diálogo de permisos, fechas locales y portabilidad E2E:** Se blindó `showRationaleDialog` ante cierres concurrentes (`settled`), se normalizaron las fechas en formato `dd/MM/yyyy HH:mm` y se reemplazó la ruta fija del navegador en `e2e/run-e2e.mjs` por autodetección multiplataforma de Chromium/Chrome/Edge.
+
+### Diagnóstico estructurado y depuración en IDE
+- **`DiagnosticsService` (`src/app/services/diagnostics.service.ts`):** Buffer circular de hasta 120 eventos con 8 etiquetas tipo Logcat (`IPSS_AUTH`, `IPSS_STORAGE`, `IPSS_CRYPTO`, `IPSS_CAMERA`, `IPSS_GEO`, `IPSS_TASK`, `IPSS_PERF`, `IPSS_SEC`), redacción automática de claves o imágenes `base64` y medición de latencias (`measureAsync`). Accesible en vivo desde el menú lateral (**Diagnóstico y Seguridad**).
+- **Depuración IDE (`.vscode/launch.json`):** Perfiles configurados para adjuntar breakpoints en Chrome Android MD (`?ionic:mode=md`), Chrome iOS Cupertino (`?ionic:mode=ios`) y pruebas unitarias Vitest.
+
+---
+
+## 3. Seguridad Local y Protección de Datos (`CryptoService` + `AuthService`)
+
+- **Cifrado en reposo (`AES-GCM-256`):** `StorageService` (`setEncryptedJson` / `getEncryptedJson`) cifra cuentas (`ipss_todo_users_v1`), sesión activa (`ipss_todo_session_v1`) y tareas por usuario (`ipss_todo_tasks_v2_<userId>`) mediante WebCrypto con vector de inicialización (`IV`) aleatorio de 96 bits y derivación `HKDF-SHA256`, migrando de forma transparente sobres heredados sin cifrar de EV2 (`needsReencrypt`). En modo respaldo sin WebCrypto (`HTTP LAN`), `encryptFallback` genera también un IV aleatorio por escritura.
+- **Modelo de custodia de clave en entorno web:** En ejecución web pura (sin enclave hardware nativo), la semilla local `ipss_todo_dk_v1` se almacena en `@capacitor/preferences` (`localStorage`) para evitar exposición en texto plano y validar integridad/tamper de los sobres; en un empaquetado nativo productivo, dicha clave se delega al Android Keystore o iOS Keychain.
+- **Hashing robusto (`PBKDF2-SHA256`):** Las contraseñas se derivan con 50.000 iteraciones y salt aleatorio de 16 bytes; las cuentas legado en SHA-256 se actualizan automáticamente al iniciar sesión sin perder acceso.
+- **Protección contra fuerza bruta:** `AuthService` bloquea el acceso durante 30 segundos al acumular 5 intentos fallidos consecutivos por correo electrónico (control en memoria de sesión).
+- **Control de autorización y XSS:** `TaskService` valida que toda actualización pertenezca al `userId` autenticado (`BOLA`) y `HomePage` escapa caracteres HTML peligrosos antes de interpolar títulos en diálogos.
+
+---
+
+## 4. Estructura del Proyecto
 
 ```text
 src/
-├── main.ts                                # Registra defineCustomElements(window) para cámara web
+├── main.ts
 └── app/
-    ├── app-routing.module.ts              # Rutas /login y /home protegidas con guards
+    ├── app.module.ts                         # provideIonicAngular() + IonicRouteStrategy
     ├── guards/
-    │   ├── auth.guard.ts                  # authGuard y guestGuard (navegación de pila)
-    │   └── auth.guard.spec.ts
+    │   ├── auth.guard.ts / .spec.ts          # authGuard y guestGuard (Stack Replace)
     ├── models/
-    │   ├── user.model.ts                  # UserAccount, UserSession, AuthResult
-    │   ├── task.model.ts                  # Task, TaskPhoto, TaskLocation, TaskFilter
-    │   └── peripheral.model.ts            # Estados de permisos y resultados tipados
+    │   ├── user.model.ts
+    │   ├── task.model.ts
+    │   └── peripheral.model.ts
     ├── pages/login/
-    │   ├── login.page.ts / .html / .scss  # Login, registro local y cuenta demo precargada
+    │   ├── login.page.ts / .html / .scss     # Login, registro local y ChangeDetectorRef
     │   └── login.page.spec.ts
     ├── services/
-    │   ├── capacitor-adapters.ts          # Tokens CAPACITOR_PREFERENCES, CAMERA y GEOLOCATION
-    │   ├── storage.service.ts / .spec.ts  # Lectura/escritura JSON segura en Preferences
+    │   ├── capacitor-adapters.ts             # InjectionTokens para Preferences, Camera y Geolocation
+    │   ├── crypto.service.ts / .spec.ts      # AES-GCM-256, HKDF-SHA256 y PBKDF2-SHA256
+    │   ├── diagnostics.service.ts / .spec.ts # Logger tipo Logcat (8 tags) y perfilado
+    │   ├── storage.service.ts / .spec.ts     # Persistencia cifrada y manejo de cuota
     │   ├── permission.service.ts / .spec.ts
     │   ├── camera.service.ts / .spec.ts
     │   ├── geolocation.service.ts / .spec.ts
-    │   ├── auth.service.ts / .spec.ts
-    │   └── task.service.ts / .spec.ts
+    │   ├── auth.service.ts / .spec.ts        # Bloqueo anti fuerza bruta y migración PBKDF2
+    │   ├── task.service.ts / .spec.ts        # Aislamiento BOLA y almacenamiento cifrado
+    │   └── security.spec.ts                  # Auditoría de cifrado, lockout, BOLA y XSS
     └── home/
-        ├── home.page.ts / .html / .scss   # Formulario con adjuntos, listado, edición y visor modal
+        ├── home.page.ts / .html / .scss      # Tareas, periféricos y modal Diagnóstico y Seguridad
         └── home.page.spec.ts
+e2e/
+└── run-e2e.mjs                               # Suite Playwright Chromium (Android MD, iOS, Tablet + CDP)
 ```
 
-### Autenticación local, seguridad y navegación de pila
-`AuthService` gestiona las cuentas bajo la clave `ipss_todo_users_v1` y la sesión activa en `ipss_todo_session_v1`. Al registrar una cuenta nueva genera un `salt` aleatorio de 16 bytes y calcula el hash **SHA-256** con `crypto.subtle.digest` (incluyendo un respaldo determinista cuando el entorno corre sobre HTTP sin contexto seguro). Ninguna contraseña se guarda en texto plano.
+---
 
-Al iniciar sesión por primera vez, el sistema precarga la cuenta `matias.perez@ipss.cl` (`Ipss2026!`) y migra las tareas previas guardadas en `ciisa_todo_tasks` de la Unidad 1 hacia el espacio aislado `ipss_todo_tasks_v2_demo-matias-ipss`. Si otro usuario se registra o inicia sesión, `TaskService` limpia el estado en memoria y carga únicamente el arreglo correspondiente a su `userId`.
+## 5. Pruebas Automatizadas, Cobertura V8 y E2E Multiplataforma
 
-Para respetar el manejo del stack de navegación revisado en clases, tanto el ingreso desde `/login` como el cierre de sesión desde el menú lateral navegan usando `{ replaceUrl: true }`. Sumado a `authGuard` y `guestGuard`, esto impide regresar al login con sesión abierta o volver atrás hacia `/home` después de cerrar sesión.
+### Pirámide de pruebas unitarias e integración (`Vitest 5.0.5` + `@vitest/coverage-v8`)
+
+| Archivo de prueba | Casos | Cobertura V8 (`.ts` Stmts) | Ámbito validado |
+| :--- | :---: | :---: | :--- |
+| `app.component.spec.ts` | 1 | 100,00 % | Creación base del contenedor raíz de la aplicación. |
+| `auth.guard.spec.ts` | 2 | 100,00 % | Protección de rutas privadas (`authGuard`) y retorno con sesión (`guestGuard`). |
+| `storage.service.spec.ts` | 4 | 80,00 % | Persistencia JSON en `Preferences`, fallback ante corrupción y control de cuota. |
+| `crypto.service.spec.ts` | 4 | 57,23 % | Cifrado `AES-GCM-256`, detección de alteraciones (`tamper`), PBKDF2-SHA256 y migración legado. |
+| `diagnostics.service.spec.ts` | 3 | 82,75 % | Buffer acotado (120 entradas), redacción de claves/base64 y perfilado `measureAsync`. |
+| `permission.service.spec.ts` | 5 | 66,00 % | Estados de permisos Capacitor (`granted`, `limited`, `denied`, `prompt`) y fallback web. |
+| `camera.service.spec.ts` | 6 | 59,79 % | Captura `DataUrl`, solicitud incremental, cancelación, payload MIME inválido, errores de hardware y formato de tamaño. |
+| `geolocation.service.spec.ts` | 4 | 87,93 % | Clasificación Alta/Media/Baja (`classifyAccuracy`/`getAccuracyLabel`), rangos lat/lon, denegación y `TIMEOUT`. |
+| `auth.service.spec.ts` | 4 | 89,85 % | Cuenta demo, registro con PBKDF2, rechazo de duplicados, cierre de sesión y migración desde SHA-256 legado. |
+| `task.service.spec.ts` | 4 | 88,51 % | Aislamiento por usuario, migración EV1, CRUD completo y sanitización defensiva. |
+| `security.spec.ts` | 4 | Auditoría | Cero texto plano en storage, lockout determinista de 30 s tras 5 fallos, anti-BOLA y XSS Stored. |
+| `login.page.spec.ts` | 4 | 94,91 % | Alternancia ingreso/registro, errores visibles, cuenta demo y navegación `replaceUrl` *(carpeta con `.html`: 84,39 %)*. |
+| `home.page.spec.ts` | 6 | 73,39 % | Adjunto foto + GPS, alerta contextual, denegación de permisos, panel de diagnóstico y logout *(carpeta con `.html`: 48,45 %)*. |
+
+**Resultados de ejecución verificados (`npm`/`bun run lint`, `test:coverage`, `build`, `test:e2e`):**
+- **ESLint (`ng lint`):** 0 errores, 0 advertencias (`All files pass linting.`).
+- **Vitest + V8 (`ng test --watch=false --coverage`):** **13/13 archivos y 51/51 pruebas aprobadas** (`57,29 s`), cobertura global **65,13 % Statements (1091/1675)**, **61,69 % Branches (451/731)**, **67,87 % Functions (169/249)** y **67,52 % Lines (969/1435)**. Servicios en `app/services`: **75,81 % Statements** (`auth.service.ts` **89,85 %**, `task.service.ts` **88,51 %**, `geolocation.service.ts` **87,93 %**, `diagnostics.service.ts` **82,75 %**, `storage.service.ts` **80,00 %**, `auth.guard.ts` **100 %**). *(La carpeta `coverage/` se excluye en `.gitignore` según buena práctica de repositorio).*
+- **Build de producción (`ng build`):** Compilación limpia en **32,06 s**, bundle inicial **960,85 kB** (`202,57 kB` transferencia estimada) sin advertencias de Ionic ni Browserslist.
+- **Suite E2E Playwright Chromium (`node e2e/run-e2e.mjs`, Chromium `153.0.8010.12`):** **3/3 escenarios aprobados** con 0 errores de consola, 0 excepciones no capturadas y 0 desbordamiento horizontal:
+  1. `Android Material Design (Pixel 7 - 412x915 - Offline + GPS + Cifrado)` (**8946 ms**): bloqueo fuerza bruta, registro aislado, Stack Replace, GPS simulado (`-33.44889`), edición y persistencia Offline, inspección de sobres `AES-GCM-256`, panel Diagnóstico y Seguridad, borrado confirmado y métricas CDP (**JS Heap 21,45 MB**, **4883 nodos DOM**, **17 layouts**).
+  2. `iOS Cupertino (iPhone 14 - 390x844 - Demo + XSS + Logout)` (**4516 ms**): modo visual `ios` con barra superior institucional visible, ingreso demo, neutralización de payload XSS en alerta de eliminación y cierre de sesión limpio.
+  3. `Tablet Responsive (768x1024 - Login + Home + Segmentos)` (**1376 ms**): validación de `/login`, inicio de sesión demo y renderizado de `/home` (tarjetas, barra superior y segmentos) sin scroll horizontal ni errores de consola.
 
 ---
 
-## 3. Integración con Periféricos y Gestión de Permisos
+## 6. Evidencias Visuales (Unidad 3)
 
-### Solicitud incremental de permisos (`PermissionService`)
-Ningún permiso se solicita al abrir la aplicación. Cuando el usuario presiona **Tomar Foto** o **Capturar GPS**, `HomePage` consulta primero el estado actual mediante `PermissionService`:
-- Si el estado es `prompt`, muestra una alerta contextual explicando para qué se usará el recurso y aclarando que la tarea se puede guardar igual sin ese adjunto.
-- Si el usuario acepta, dispara la petición real (`Camera.requestPermissions` o `Geolocation.requestPermissions`, con respaldo a `navigator.permissions.query` en navegador web).
-- Si el permiso estaba en `denied` o es rechazado en el diálogo, `HomePage` informa cómo habilitarlo en los ajustes del dispositivo o navegador y mantiene operativo todo el formulario de tareas.
-
-### Cámara (`CameraService`)
-1. Invoca `Camera.getPhoto` con `CameraResultType.DataUrl` y `CameraSource.Camera` (evitando URLs `blob:` efímeras que se pierden al recargar).
-2. Valida que la cadena recibida cumpla el patrón `data:image/(jpeg|jpg|png|webp);base64,...`.
-3. Si la imagen supera los 180 KB, la redimensiona a un máximo de 960 px por lado y la recomprime en JPEG con calidad `0.72` usando `<canvas>` antes de guardarla en `Preferences`. Durante la prueba en vivo una fotografía de 777 KB bajó a 77 KB, reduciendo la carga sobre la cuota de almacenamiento local.
-4. Captura por separado las cancelaciones del usuario (`CANCELLED`), rechazos de permiso (`PERMISSION_DENIED`), fallos de hardware (`UNAVAILABLE`) y archivos inválidos (`INVALID_DATA`).
-
-### GPS (`GeolocationService`)
-1. Consulta `Geolocation.getCurrentPosition` con `enableHighAccuracy: true`, `timeout: 10000` y `maximumAge: 30000`.
-2. Valida que latitud esté entre `-90` y `90`, longitud entre `-180` y `180` y precisión no sea negativa ni `NaN`.
-3. Redondea las coordenadas a 6 decimales y clasifica el margen de error en `Alta` (`<= 25 m`), `Media` (`<= 100 m`) o `Baja` (`> 100 m`).
-4. Controla tiempos agotados (`TIMEOUT`) y denegación de ubicación (`PERMISSION_DENIED`) con mensajes claros en pantalla.
-
----
-
-## 4. Pruebas Automatizadas y Verificación de Calidad
-
-El proyecto ejecuta sus pruebas con **Vitest 5.0.5** sobre `@angular/build:unit-test`, manteniendo además validación estática con Angular ESLint y compilación de producción AOT.
-
-| Suite de pruebas | Casos | Qué valida |
-| :--- | :---: | :--- |
-| `storage.service.spec.ts` | 4 | Lectura JSON en `Preferences`, fallback ante datos corruptos, control de error de cuota y borrado. |
-| `permission.service.spec.ts` | 5 | Normalización de estados Capacitor (`granted`, `limited`, `denied`, `prompt`), respaldo web `Not implemented` y ubicación aproximada. |
-| `camera.service.spec.ts` | 5 | Captura válida, solicitud incremental desde `prompt`, bloqueo ante permiso denegado, cancelación del usuario y rechazo de payload no imagen. |
-| `geolocation.service.spec.ts` | 4 | Redondeo y clasificación de precisión GPS, bloqueo ante permiso denegado, rechazo de coordenadas `NaN` o fuera de rango y timeout. |
-| `auth.service.spec.ts` | 3 | Inicio de sesión con cuenta demo, registro con hash SHA-256 con salt (nunca texto plano), rechazo de correos duplicados y cierre de sesión. |
-| `task.service.spec.ts` | 3 | Aislamiento estricto de tareas entre cuentas, sanitización de fotos/coordenadas corruptas al leer almacenamiento y ciclo CRUD completo. |
-| `auth.guard.spec.ts` | 2 | Redirección de `authGuard` hacia `/login` y de `guestGuard` hacia `/home`. |
-| `app.component.spec.ts`, `login.page.spec.ts` y `home.page.spec.ts` | 7 | Flujo de ingreso/registro, adjunto simultáneo de foto y GPS en formulario, alerta ante permiso denegado y logout con `replaceUrl`. |
-
-Resultados verificados tras la última edición del proyecto:
-- `bun run lint` (`ng lint`): **0 errores, 0 advertencias**.
-- `bun run test -- --watch=false`: **10 de 10 archivos / 33 de 33 pruebas aprobadas**.
-- `bun run build` (`ng build`): **compilación exitosa** (`www/` generado en 18,34 s; bundle inicial 632,08 kB).
-
----
-
-## 5. Evidencias de Ejecución en Viewport Móvil (412x915)
-
-Las capturas se tomaron ejecutando la aplicación en `http://localhost:8100` con resolución móvil `412x915`. En este navegador de pruebas los permisos de cámara y ubicación para `localhost` venían concedidos por defecto en el perfil del navegador, por lo que el flujo contextual previo y de denegación se verificó además mediante la batería automatizada en Vitest.
-
-| 1. Inicio de sesión institucional | 2. Vista principal y botones de periféricos |
+| 1. Emulación Android MD: bloqueo anti fuerza bruta | 2. Emulación Android MD: GPS simulado y modo Offline |
 | :---: | :---: |
-| <img src="docs/capturas_ev2/01_login_ipss.png" width="270" alt="Login IPSS"/> | <img src="docs/capturas_ev2/02_home_principal.png" width="270" alt="Home Principal"/> |
-| **3. Modal de cámara PWA Elements** | **4. Vista previa con foto comprimida y GPS** |
-| <img src="docs/capturas_ev2/03_modal_camara_pwa.png" width="270" alt="Modal Cámara PWA"/> | <img src="docs/capturas_ev2/04_formulario_foto_gps.png" width="270" alt="Formulario con Foto y GPS"/> |
-| **5. Tarea guardada en listado con evidencia** | **6. Modal de detalle de fotografía y GPS** |
-| <img src="docs/capturas_ev2/05_lista_tarea_con_evidencia.png" width="270" alt="Lista con Evidencia"/> | <img src="docs/capturas_ev2/06_detalle_evidencia_modal.png" width="270" alt="Detalle Evidencia"/> |
-| **7. Edición de tarea con adjuntos** | **8. Menú lateral con sesión activa** |
-| <img src="docs/capturas_ev2/07_modal_edicion_perifericos.png" width="270" alt="Modal Edición"/> | <img src="docs/capturas_ev2/08_menu_lateral_usuario.png" width="270" alt="Menú Usuario"/> |
-| **9. Segunda cuenta con lista aislada** | **10. Persistencia tras recarga y completado** |
-| <img src="docs/capturas_ev2/09_multiusuario_aislado.png" width="270" alt="Aislamiento Multiusuario"/> | <img src="docs/capturas_ev2/10_persistencia_y_completada.png" width="270" alt="Persistencia tras recarga"/> |
+| <img src="docs/capturas_ev3/01_emulador_android_md_login.png" width="260" alt="Emulación Android MD Login"/> | <img src="docs/capturas_ev3/02_emulador_android_gps_offline.png" width="260" alt="Emulación Android GPS Offline"/> |
+| **3. Panel interno de Diagnóstico y Seguridad** | **4. Emulación iOS Cupertino: alerta con XSS neutralizado** |
+| <img src="docs/capturas_ev3/03_panel_diagnostico_seguridad.png" width="260" alt="Panel Diagnóstico y Seguridad"/> | <img src="docs/capturas_ev3/04_emulador_ios_cupertino_xss.png" width="260" alt="Emulación iOS XSS"/> |
+| **5. Emulación Tablet Responsive (768x1024)** | **6. Reporte de Cobertura Vitest V8 (Resumen global)** |
+| <img src="docs/capturas_ev3/05_tablet_responsive_layout.png" width="320" alt="Tablet Responsive"/> | <img src="docs/capturas_ev3/06_cobertura_vitest_v8.png" width="380" alt="Cobertura Vitest V8"/> |
+| **7. Detalle de Cobertura V8 por Servicios** | **8. Auditoría E2E, Métricas CDP y Storage AES-GCM-256** |
+| <img src="docs/capturas_ev3/07_detalle_cobertura_servicios.png" width="380" alt="Cobertura Servicios"/> | <img src="docs/capturas_ev3/08_e2e_auditoria_cdp_cifrado.png" width="380" alt="Auditoría E2E CDP y Cifrado"/> |
 
 ---
 
-## 6. Instrucciones de Instalación y Ejecución
+## 7. Comandos de Verificación y Ejecución
 
-### Requisitos
-- Node.js 20+ (probado con Node `v26.5.0`) o Bun (`1.3.14`)
-- Ionic CLI (`npm install -g @ionic/cli`, probado con `7.2.1`)
+Compatibles tanto con `npm` como con `bun` (`bun install`, `bun run ...`):
 
-### Pasos para ejecutar en desarrollo
 ```bash
-git clone https://github.com/MatiasPerezHuerta/todo-list-evaluacion1.git
-cd todo-list-evaluacion1
 npm install
-ionic serve
-```
-
-### Comandos de verificación
-```bash
 npm run lint
-npm test -- --watch=false
+npm run test:coverage
 npm run build
-```
-
-Para probar en dispositivo Android con Capacitor cuando se cuente con Android Studio/SDK:
-```bash
-npm run build
-npx cap add android
-npx cap sync android
-npx cap open android
+npm run test:e2e
 ```

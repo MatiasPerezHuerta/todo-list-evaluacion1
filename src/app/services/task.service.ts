@@ -2,10 +2,12 @@ import { inject, Injectable, OnDestroy } from '@angular/core';
 import { BehaviorSubject, Observable, Subscription } from 'rxjs';
 import { Task, TaskLocation, TaskPhoto } from '../models/task.model';
 import { AuthService } from './auth.service';
+import { DiagnosticsService } from './diagnostics.service';
 import { StorageService } from './storage.service';
 
 const STORAGE_PREFIX = 'ipss_todo_tasks_v2_';
 const LEGACY_EV1_STORAGE_KEY = 'ciisa_todo_tasks';
+const MIGRATION_FLAG_KEY = 'ipss_todo_migrated_ev1_v1';
 const VALID_DATA_URL_REGEX = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i;
 
 export interface CreateTaskInput {
@@ -21,6 +23,7 @@ export interface CreateTaskInput {
 export class TaskService implements OnDestroy {
   private storageService = inject(StorageService);
   private authService = inject(AuthService);
+  private diagnostics = inject(DiagnosticsService);
 
   private tasksSubject = new BehaviorSubject<Task[]>([]);
   public tasks$: Observable<Task[]> = this.tasksSubject.asObservable();
@@ -52,15 +55,18 @@ export class TaskService implements OnDestroy {
    * Fuerza la recarga de tareas del usuario autenticado (útil en pruebas e inicialización).
    */
   public async refreshTasks(): Promise<void> {
+    await this.authService.ensureInitialized();
     await this.pendingLoadPromise;
+    this.activeUserId = this.authService.getCurrentSession()?.userId ?? null;
     this.pendingLoadPromise = this.loadTasksForActiveUser(this.activeUserId);
     await this.pendingLoadPromise;
   }
 
   /**
-   * Crea y persiste una tarea asociada exclusivamente al usuario autenticado.
+   * Crea y persiste de forma cifrada una tarea asociada exclusivamente al usuario autenticado.
    */
   public async addTask(input: CreateTaskInput): Promise<Task | null> {
+    await this.authService.ensureInitialized();
     await this.pendingLoadPromise;
     const userId = this.authService.getCurrentSession()?.userId ?? this.activeUserId;
     if (!userId) {
@@ -86,6 +92,12 @@ export class TaskService implements OnDestroy {
 
     const updatedTasks = [newTask, ...this.getTasks()];
     const saved = await this.saveTasksForUser(userId, updatedTasks);
+    if (saved) {
+      this.diagnostics.info('IPSS_TASK', 'Tarea creada y cifrada en almacenamiento local', {
+        hasPhoto: Boolean(newTask.photo),
+        hasLocation: Boolean(newTask.location),
+      });
+    }
     return saved ? newTask : null;
   }
 
@@ -93,6 +105,7 @@ export class TaskService implements OnDestroy {
    * Actualiza una tarea existente asegurando propiedad del usuario e integridad de adjuntos.
    */
   public async updateTask(updatedTask: Task): Promise<boolean> {
+    await this.authService.ensureInitialized();
     await this.pendingLoadPromise;
     const userId = this.authService.getCurrentSession()?.userId ?? this.activeUserId;
     if (!userId || updatedTask.userId !== userId) {
@@ -124,6 +137,7 @@ export class TaskService implements OnDestroy {
   }
 
   public async deleteTask(id: string): Promise<boolean> {
+    await this.authService.ensureInitialized();
     await this.pendingLoadPromise;
     const userId = this.authService.getCurrentSession()?.userId ?? this.activeUserId;
     if (!userId) {
@@ -135,6 +149,7 @@ export class TaskService implements OnDestroy {
   }
 
   public async toggleComplete(id: string): Promise<boolean> {
+    await this.authService.ensureInitialized();
     await this.pendingLoadPromise;
     const userId = this.authService.getCurrentSession()?.userId ?? this.activeUserId;
     if (!userId) {
@@ -156,6 +171,7 @@ export class TaskService implements OnDestroy {
   }
 
   public async clearAllTasks(): Promise<boolean> {
+    await this.authService.ensureInitialized();
     await this.pendingLoadPromise;
     const userId = this.authService.getCurrentSession()?.userId ?? this.activeUserId;
     if (!userId) {
@@ -165,6 +181,7 @@ export class TaskService implements OnDestroy {
   }
 
   private async loadTasksForActiveUser(expectedUserId: string | null): Promise<void> {
+    await this.authService.ensureInitialized();
     if (!expectedUserId) {
       this.tasksSubject.next([]);
       return;
@@ -178,7 +195,11 @@ export class TaskService implements OnDestroy {
     }
 
     if (rawStored !== null) {
-      const parsed = await this.storageService.getJson<unknown>(storageKey, []);
+      const parsed = await this.storageService.getEncryptedJson<unknown>(
+        storageKey,
+        this.getCryptoScope(expectedUserId),
+        []
+      );
       if (this.activeUserId !== expectedUserId) {
         return;
       }
@@ -187,12 +208,16 @@ export class TaskService implements OnDestroy {
       return;
     }
 
-    // Migra las tareas previas de EV1 al usuario demo la primera vez que inicia en U2.
+    // Migra las tareas previas de EV1 al usuario demo la primera vez que inicia en U2/U3.
     if (expectedUserId === 'demo-matias-ipss') {
-      const migrated = this.tryMigrateLegacyTasks(expectedUserId);
-      const initialList = migrated.length > 0 ? migrated : this.createStarterTasks(expectedUserId);
-      await this.saveTasksForUser(expectedUserId, initialList);
-      return;
+      const alreadyMigrated = await this.storageService.getRaw(MIGRATION_FLAG_KEY);
+      if (!alreadyMigrated) {
+        const migrated = this.tryMigrateLegacyTasks(expectedUserId);
+        const initialList = migrated.length > 0 ? migrated : this.createStarterTasks(expectedUserId);
+        await this.storageService.setRaw(MIGRATION_FLAG_KEY, '1');
+        await this.saveTasksForUser(expectedUserId, initialList);
+        return;
+      }
     }
 
     await this.saveTasksForUser(expectedUserId, []);
@@ -238,11 +263,19 @@ export class TaskService implements OnDestroy {
 
   private async saveTasksForUser(userId: string, tasks: Task[]): Promise<boolean> {
     const storageKey = `${STORAGE_PREFIX}${userId}`;
-    const ok = await this.storageService.setJson(storageKey, tasks);
+    const ok = await this.storageService.setEncryptedJson(
+      storageKey,
+      this.getCryptoScope(userId),
+      tasks
+    );
     if (ok) {
       this.tasksSubject.next(tasks);
     }
     return ok;
+  }
+
+  private getCryptoScope(userId: string): string {
+    return `tasks:${userId}`;
   }
 
   private sanitizeStoredList(raw: unknown, userId: string): Task[] {

@@ -100,6 +100,7 @@
           "options": {
             "tsConfig": "tsconfig.spec.json",
             "buildTarget": "::development",
+            "runnerConfig": "vitest-base.config.mts",
             "setupFiles": [
               "src/test-setup.ts"
             ]

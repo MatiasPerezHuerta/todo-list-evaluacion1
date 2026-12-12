@@ -16,6 +16,8 @@ log.txt
 /.sourcemaps
 /.versions
 /coverage
+/playwright-report
+/e2e/artifacts
 
 # Ionic
 /.ionic
@@ -62,7 +64,6 @@ entregas/
 /.nx
 /.nx/cache
 /connect.lock
-/coverage
 /libpeerconnection.log
 testem.log
 /typings

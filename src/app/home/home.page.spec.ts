@@ -1,6 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, RouterModule } from '@angular/router';
-import { AlertController, MenuController, ToastController } from '@ionic/angular/lazy';
+import {
+  AlertController,
+  MenuController,
+  provideIonicAngular,
+  ToastController,
+} from '@ionic/angular';
 import { vi } from 'vitest';
 import { AuthService } from '../services/auth.service';
 import { CameraService } from '../services/camera.service';
@@ -26,6 +31,7 @@ describe('HomePage (Integración UI, Periféricos y Permisos)', () => {
     vi.restoreAllMocks();
     await TestBed.configureTestingModule({
       imports: [HomePageModule, RouterModule.forRoot([])],
+      providers: [provideIonicAngular()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(HomePage);
@@ -129,5 +135,104 @@ describe('HomePage (Integración UI, Periféricos y Permisos)', () => {
 
     expect(logoutSpy).toHaveBeenCalledTimes(1);
     expect(navSpy).toHaveBeenCalledWith(['/login'], { replaceUrl: true });
+  });
+
+  it('should edit tasks, open previews/diagnostics modals, filter views and remove attachments', async () => {
+    const menuCtrl = TestBed.inject(MenuController);
+    vi.spyOn(menuCtrl, 'close').mockResolvedValue(true);
+    const updateSpy = vi.spyOn(taskService, 'updateTask').mockResolvedValue(true);
+
+    const sampleTask = {
+      id: 't-edit-1',
+      userId: 'demo-matias-ipss',
+      title: 'Tarea inicial',
+      description: 'Desc inicial',
+      completed: false,
+      createdAt: '2026-12-06T12:00:00.000Z',
+      photo: {
+        dataUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+        format: 'jpeg',
+        capturedAt: '2026-12-06T12:00:00.000Z',
+        sizeBytes: 1200,
+      },
+      location: {
+        latitude: -33.44889,
+        longitude: -70.669265,
+        accuracy: 15,
+        capturedAt: '2026-12-06T12:00:00.000Z',
+        source: 'gps' as const,
+      },
+    };
+
+    component.openEditModal(sampleTask);
+    expect(component.isEditModalOpen).toBe(true);
+    component.removeAttachment('edit', 'photo');
+    component.removeAttachment('edit', 'location');
+    expect(component.editPhoto).toBeUndefined();
+    expect(component.editLocation).toBeUndefined();
+
+    component.editTitle = 'Tarea editada';
+    component.editDescription = 'Desc editada';
+    await component.saveEdit();
+    expect(updateSpy).toHaveBeenCalled();
+    expect(component.isEditModalOpen).toBe(false);
+
+    component.openPhotoPreview(sampleTask);
+    expect(component.previewTask?.id).toBe('t-edit-1');
+    component.closePhotoPreview();
+    expect(component.previewTask).toBeNull();
+
+    await component.openDiagnosticsModal();
+    expect(component.isDiagnosticsModalOpen).toBe(true);
+    expect(component.diagnosticEntries.length).toBeGreaterThan(0);
+    component.clearDiagnosticsLogs();
+    expect(component.diagnosticEntries.length).toBe(0);
+    component.closeDiagnosticsModal();
+    expect(component.isDiagnosticsModalOpen).toBe(false);
+
+    component.filterFromMenu('completed');
+    expect(component.currentFilter).toBe('completed');
+  });
+
+  it('should request rationale dialog when permission is prompt and respect user refusal', async () => {
+    vi.spyOn(permissionService, 'getLocationPermissionStatus').mockResolvedValue('prompt');
+    const requestLocSpy = vi.spyOn(permissionService, 'requestLocationPermission');
+    vi.spyOn(alertController, 'create').mockResolvedValue({
+      present: async () => undefined,
+      onDidDismiss: async () => ({ role: 'cancel' }),
+    } as unknown as HTMLIonAlertElement);
+
+    await component.captureLocation('new');
+    expect(requestLocSpy).not.toHaveBeenCalled();
+    expect(component.newLocation).toBeUndefined();
+  });
+
+  it('should execute destructive confirmDelete and confirmClearAll handlers cleanly', async () => {
+    const menuCtrl = TestBed.inject(MenuController);
+    vi.spyOn(menuCtrl, 'close').mockResolvedValue(true);
+    const deleteSpy = vi.spyOn(taskService, 'deleteTask').mockResolvedValue(true);
+    const clearSpy = vi.spyOn(taskService, 'clearAllTasks').mockResolvedValue(true);
+    const alertSpy = vi.spyOn(alertController, 'create').mockResolvedValue({
+      present: async () => undefined,
+    } as unknown as HTMLIonAlertElement);
+
+    await component.confirmDelete({
+      id: 'del-1',
+      userId: 'u1',
+      title: 'Eliminar esta',
+      description: '',
+      completed: false,
+      createdAt: '2026-12-06T12:00:00.000Z',
+    });
+    const deleteOpts = alertSpy.mock.calls[0]?.[0];
+    const deleteBtn = deleteOpts?.buttons?.[1] as { handler?: () => void } | undefined;
+    deleteBtn?.handler?.();
+    expect(deleteSpy).toHaveBeenCalledWith('del-1');
+
+    await component.confirmClearAll();
+    const clearOpts = alertSpy.mock.calls[1]?.[0];
+    const clearBtn = clearOpts?.buttons?.[1] as { handler?: () => void } | undefined;
+    clearBtn?.handler?.();
+    expect(clearSpy).toHaveBeenCalled();
   });
 });

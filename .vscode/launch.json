@@ -1,0 +1,31 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Depurar Ionic en Chrome (Android MD)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:8100/?ionic:mode=md",
+      "webRoot": "${workspaceFolder}",
+      "sourceMaps": true
+    },
+    {
+      "name": "Depurar Ionic en Chrome (iOS Cupertino)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:8100/?ionic:mode=ios",
+      "webRoot": "${workspaceFolder}",
+      "sourceMaps": true
+    },
+    {
+      "name": "Depurar Pruebas Unitarias (Vitest / Angular)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/node_modules/@angular/cli/bin/ng.js",
+      "args": ["test", "--watch=false"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    }
+  ]
+}

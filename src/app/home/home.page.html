@@ -49,17 +49,22 @@
         <ion-label>Cuenta y Sistema</ion-label>
       </ion-list-header>
 
-      <ion-item button (click)="showAbout()">
+      <ion-item button (click)="showAbout()" data-testid="menu-about-btn">
         <ion-icon slot="start" name="information-circle-outline" color="secondary"></ion-icon>
         <ion-label>Acerca de la App</ion-label>
       </ion-item>
 
-      <ion-item button (click)="confirmClearAll()">
+      <ion-item button (click)="openDiagnosticsModal()" data-testid="menu-diagnostics-btn">
+        <ion-icon slot="start" name="terminal-outline" color="primary"></ion-icon>
+        <ion-label>Diagnóstico y Seguridad</ion-label>
+      </ion-item>
+
+      <ion-item button (click)="confirmClearAll()" data-testid="menu-clear-btn">
         <ion-icon slot="start" name="trash-outline" color="danger"></ion-icon>
         <ion-label color="danger">Limpiar Mis Tareas</ion-label>
       </ion-item>
 
-      <ion-item button (click)="logout()" lines="none">
+      <ion-item button (click)="logout()" lines="none" data-testid="menu-logout-btn">
         <ion-icon slot="start" name="log-out-outline" color="primary"></ion-icon>
         <ion-label>Cerrar Sesión</ion-label>
       </ion-item>
@@ -68,7 +73,7 @@
 </ion-menu>
 
 <div class="ion-page" id="main-content">
-  <ion-header [translucent]="true">
+  <ion-header>
     <ion-toolbar color="primary">
       <ion-buttons slot="start">
         <ion-menu-button></ion-menu-button>
@@ -87,17 +92,11 @@
     </ion-toolbar>
   </ion-header>
 
-  <ion-content [fullscreen]="true" class="ion-padding main-content">
-    <ion-header collapse="condense">
-      <ion-toolbar>
-        <ion-title size="large">To-Do List</ion-title>
-      </ion-toolbar>
-    </ion-header>
-
+  <ion-content class="ion-padding main-content">
     <div class="institution-banner">
       <span class="inst-name">INSTITUTO PROFESIONAL SAN SEBASTIÁN</span>
       <span class="inst-course">
-        Unidad 2 • Periféricos y API Interna
+        Unidad 3 • Calidad, Depuración y Seguridad
         @if (currentUser) {
           · {{ currentUser.fullName }}
         }
@@ -115,21 +114,22 @@
       <ion-card-content>
         <ion-item lines="inset" class="form-item">
           <ion-input
+            data-testid="task-title-input"
             label="Título de la tarea"
             labelPlacement="stacked"
             placeholder="Ej: Inspeccionar servidor en terreno"
             [(ngModel)]="newTitle"
             (keyup.enter)="addTask()"
             maxlength="100"
-            required
           ></ion-input>
         </ion-item>
 
         <ion-item lines="inset" class="form-item">
           <ion-input
+            data-testid="task-desc-input"
             label="Descripción detallada"
             labelPlacement="stacked"
-            placeholder="Ej: Tomar foto del tablero y registrar coordenadas"
+            placeholder="Ej: Foto del tablero y coordenadas GPS"
             [(ngModel)]="newDescription"
             (keyup.enter)="addTask()"
             maxlength="500"
@@ -138,6 +138,7 @@
 
         <div class="peripheral-actions">
           <ion-button
+            data-testid="capture-photo-btn"
             fill="outline"
             color="primary"
             class="peripheral-btn"
@@ -153,6 +154,7 @@
           </ion-button>
 
           <ion-button
+            data-testid="capture-gps-btn"
             fill="outline"
             color="primary"
             class="peripheral-btn"
@@ -212,6 +214,7 @@
         }
 
         <ion-button
+          data-testid="task-save-btn"
           expand="block"
           color="primary"
           class="save-btn ion-margin-top"
@@ -224,14 +227,14 @@
     </ion-card>
 
     <div class="segment-container">
-      <ion-segment [(ngModel)]="currentFilter" color="primary" class="task-segment">
-        <ion-segment-button value="all">
+      <ion-segment [(ngModel)]="currentFilter" color="primary" class="task-segment" data-testid="task-filter-segment">
+        <ion-segment-button value="all" data-testid="filter-all">
           <ion-label>Todas ({{ tasks.length }})</ion-label>
         </ion-segment-button>
-        <ion-segment-button value="pending">
+        <ion-segment-button value="pending" data-testid="filter-pending">
           <ion-label>Pendientes ({{ pendingCount }})</ion-label>
         </ion-segment-button>
-        <ion-segment-button value="completed">
+        <ion-segment-button value="completed" data-testid="filter-completed">
           <ion-label>Listas ({{ completedCount }})</ion-label>
         </ion-segment-button>
       </ion-segment>
@@ -269,6 +272,7 @@
             class="task-item"
             [class.completed]="task.completed"
             lines="full"
+            data-testid="task-item"
           >
             <ion-checkbox
               slot="start"
@@ -276,6 +280,7 @@
               (ionChange)="toggleComplete(task)"
               color="success"
               aria-label="Marcar como completada"
+              data-testid="task-toggle-checkbox"
             ></ion-checkbox>
 
             <ion-label class="task-label">
@@ -314,7 +319,7 @@
 
               <ion-note class="task-date">
                 <ion-icon name="time-outline"></ion-icon>
-                {{ task.createdAt | date:'short' }}
+                {{ task.createdAt | date:'dd/MM/yyyy HH:mm' }}
               </ion-note>
             </ion-label>
 
@@ -324,6 +329,7 @@
               color="primary"
               (click)="openEditModal(task)"
               title="Editar tarea"
+              data-testid="task-edit-btn"
             >
               <ion-icon slot="icon-only" name="create-outline"></ion-icon>
             </ion-button>
@@ -334,6 +340,7 @@
               color="danger"
               (click)="confirmDelete(task)"
               title="Eliminar tarea"
+              data-testid="task-delete-btn"
             >
               <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
             </ion-button>
@@ -358,6 +365,7 @@
         <ion-content class="ion-padding modal-content">
           <ion-item lines="inset" class="form-item ion-margin-bottom">
             <ion-input
+              data-testid="edit-title-input"
               label="Título de la tarea"
               labelPlacement="stacked"
               [(ngModel)]="editTitle"
@@ -368,6 +376,7 @@
 
           <ion-item lines="inset" class="form-item ion-margin-bottom">
             <ion-input
+              data-testid="edit-desc-input"
               label="Descripción detallada"
               labelPlacement="stacked"
               [(ngModel)]="editDescription"
@@ -431,6 +440,7 @@
           }
 
           <ion-button
+            data-testid="edit-save-btn"
             expand="block"
             color="secondary"
             class="ion-margin-top save-modal-btn"
@@ -480,7 +490,7 @@
             <div class="preview-details">
               @if (previewTask.photo) {
                 <p>
-                  <strong>Captura:</strong> {{ previewTask.photo.capturedAt | date:'medium' }}
+                  <strong>Captura:</strong> {{ previewTask.photo.capturedAt | date:'dd/MM/yyyy HH:mm:ss' }}
                   ({{ formatPhotoSize(previewTask.photo.sizeBytes) }})
                 </p>
               }
@@ -494,6 +504,99 @@
             </div>
           </ion-content>
         }
+      </ng-template>
+    </ion-modal>
+
+    <ion-modal [isOpen]="isDiagnosticsModalOpen" (didDismiss)="closeDiagnosticsModal()">
+      <ng-template>
+        <ion-header>
+          <ion-toolbar color="primary">
+            <ion-title>Diagnóstico y Seguridad</ion-title>
+            <ion-buttons slot="end">
+              <ion-button (click)="closeDiagnosticsModal()" data-testid="close-diagnostics-btn">
+                <ion-icon slot="icon-only" name="close-outline"></ion-icon>
+              </ion-button>
+            </ion-buttons>
+          </ion-toolbar>
+        </ion-header>
+
+        <ion-content class="ion-padding modal-content">
+          <div class="diagnostics-summary-card">
+            <div class="diag-row">
+              <strong>Modo Emulación / Plataforma:</strong>
+              <span>{{ platformModeLabel }}</span>
+            </div>
+            <div class="diag-row">
+              <strong>Protección de Datos:</strong>
+              <span>AES-GCM-256 (reposo) · PBKDF2-SHA256 (claves)</span>
+            </div>
+            <div class="diag-metrics-grid">
+              <div class="diag-metric">
+                <strong>{{ diagnosticSummary.total }}</strong>
+                <span>Eventos</span>
+              </div>
+              <div class="diag-metric">
+                <strong>{{ diagnosticSummary.warnings }}</strong>
+                <span>Alertas</span>
+              </div>
+              <div class="diag-metric">
+                <strong>{{ diagnosticSummary.errors }}</strong>
+                <span>Errores</span>
+              </div>
+              <div class="diag-metric">
+                <strong>{{ diagnosticSummary.avgDurationMs }} ms</strong>
+                <span>Latencia media</span>
+              </div>
+            </div>
+          </div>
+
+          <ion-segment [(ngModel)]="diagnosticsFilter" color="primary" class="diag-segment">
+            <ion-segment-button value="all">
+              <ion-label>Todos</ion-label>
+            </ion-segment-button>
+            <ion-segment-button value="warn">
+              <ion-label>Alertas</ion-label>
+            </ion-segment-button>
+            <ion-segment-button value="error">
+              <ion-label>Errores</ion-label>
+            </ion-segment-button>
+          </ion-segment>
+
+          @if (diagnosticEntries.length === 0) {
+            <div class="diag-empty">
+              No hay eventos registrados para el filtro seleccionado.
+            </div>
+          } @else {
+            <ion-list class="diag-log-list">
+              @for (entry of diagnosticEntries; track entry.id) {
+                <ion-item lines="full" class="diag-log-item">
+                  <ion-label>
+                    <div class="diag-log-header">
+                      <ion-badge [color]="entry.level === 'error' ? 'danger' : entry.level === 'warn' ? 'warning' : 'primary'">
+                        {{ entry.tag }}
+                      </ion-badge>
+                      @if (entry.durationMs !== undefined) {
+                        <span class="diag-duration">{{ entry.durationMs }} ms</span>
+                      }
+                    </div>
+                    <p class="diag-msg">{{ entry.message }}</p>
+                    <ion-note class="diag-time">{{ entry.timestamp | date:'HH:mm:ss' }}</ion-note>
+                  </ion-label>
+                </ion-item>
+              }
+            </ion-list>
+          }
+
+          <ion-button
+            expand="block"
+            fill="outline"
+            color="primary"
+            class="ion-margin-top"
+            (click)="clearDiagnosticsLogs()"
+          >
+            Limpiar Registro de Diagnóstico
+          </ion-button>
+        </ion-content>
       </ng-template>
     </ion-modal>
   </ion-content>

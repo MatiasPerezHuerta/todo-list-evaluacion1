@@ -1,6 +1,6 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { ToastController } from '@ionic/angular/lazy';
+import { ToastController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   eyeOffOutline,
@@ -24,6 +24,7 @@ export class LoginPage {
   private authService = inject(AuthService);
   private router = inject(Router);
   private toastController = inject(ToastController);
+  private cdr = inject(ChangeDetectorRef);
 
   public authMode: 'login' | 'register' = 'login';
   public fullName = '';
@@ -96,6 +97,7 @@ export class LoginPage {
       await this.router.navigate(['/home'], { replaceUrl: true });
     } finally {
       this.isSubmitting = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -117,6 +119,7 @@ export class LoginPage {
       await this.router.navigate(['/home'], { replaceUrl: true });
     } finally {
       this.isSubmitting = false;
+      this.cdr.markForCheck();
     }
   }
 

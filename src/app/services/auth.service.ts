@@ -1,22 +1,36 @@
 import { inject, Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { AuthResult, UserAccount, UserSession } from '../models/user.model';
+import { CryptoService } from './crypto.service';
+import { DiagnosticsService } from './diagnostics.service';
 import { StorageService } from './storage.service';
 
 const USERS_STORAGE_KEY = 'ipss_todo_users_v1';
 const SESSION_STORAGE_KEY = 'ipss_todo_session_v1';
+const USERS_CRYPTO_SCOPE = 'auth:users';
+const SESSION_CRYPTO_SCOPE = 'auth:session';
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCKOUT_DURATION_MS = 30_000;
+
+interface FailedAttemptState {
+  count: number;
+  lockedUntil: number;
+}
 
 @Injectable({
   providedIn: 'root',
 })
 export class AuthService {
   private storageService = inject(StorageService);
+  private cryptoService = inject(CryptoService);
+  private diagnostics = inject(DiagnosticsService);
 
   private sessionSubject = new BehaviorSubject<UserSession | null>(null);
   public session$: Observable<UserSession | null> = this.sessionSubject.asObservable();
 
   private initPromise: Promise<void> | null = null;
+  private failedAttempts = new Map<string, FailedAttemptState>();
 
   constructor() {
     void this.ensureInitialized();
@@ -42,7 +56,7 @@ export class AuthService {
   }
 
   /**
-   * Registra una nueva cuenta local con salt aleatorio y hash SHA-256 (sin texto plano).
+   * Registra una nueva cuenta local con salt aleatorio y PBKDF2-SHA256 (sin texto plano).
    */
   public async register(fullName: string, email: string, password: string): Promise<AuthResult> {
     await this.ensureInitialized();
@@ -62,11 +76,12 @@ export class AuthService {
 
     const users = await this.loadUsers();
     if (users.some((u) => u.email === cleanEmail)) {
+      this.diagnostics.warn('IPSS_AUTH', 'Intento de registro con correo duplicado');
       return { ok: false, message: 'Ya existe una cuenta registrada con ese correo.' };
     }
 
     const salt = this.generateRandomHex(16);
-    const passwordHash = await this.hashPassword(password, salt);
+    const passwordHash = await this.cryptoService.derivePasswordHash(password, salt);
 
     const newUser: UserAccount = {
       id: this.generateId(),
@@ -77,22 +92,32 @@ export class AuthService {
       createdAt: new Date().toISOString(),
     };
 
-    const saved = await this.storageService.setJson(USERS_STORAGE_KEY, [...users, newUser]);
+    const saved = await this.storageService.setEncryptedJson(USERS_STORAGE_KEY, USERS_CRYPTO_SCOPE, [
+      ...users,
+      newUser,
+    ]);
     if (!saved) {
       return { ok: false, message: 'No se pudo guardar la cuenta en el dispositivo.' };
     }
 
     const session = this.buildSession(newUser);
-    await this.storageService.setJson(SESSION_STORAGE_KEY, session);
+    await this.storageService.setEncryptedJson(SESSION_STORAGE_KEY, SESSION_CRYPTO_SCOPE, session);
     this.sessionSubject.next(session);
+    this.diagnostics.info('IPSS_AUTH', 'Cuenta registrada e iniciada con cifrado local', {
+      userId: newUser.id,
+    });
 
     return { ok: true, session };
   }
 
   /**
-   * Autentica un usuario local validando su hash y establece su sesión aislada.
+   * Autentica un usuario local con protección contra fuerza bruta y migración transparente a PBKDF2.
    */
-  public async login(email: string, password: string): Promise<AuthResult> {
+  public async login(
+    email: string,
+    password: string,
+    nowMs: number = Date.now()
+  ): Promise<AuthResult> {
     await this.ensureInitialized();
 
     const cleanEmail = email.trim().toLowerCase();
@@ -100,20 +125,34 @@ export class AuthService {
       return { ok: false, message: 'Ingresa un correo válido y tu contraseña.' };
     }
 
+    const lockRemainingSec = this.getRemainingLockoutSeconds(cleanEmail, nowMs);
+    if (lockRemainingSec > 0) {
+      this.diagnostics.warn('IPSS_SEC', 'Intento de login bloqueado por protección anti fuerza bruta', {
+        remainingSec: lockRemainingSec,
+      });
+      return {
+        ok: false,
+        message: `Demasiados intentos fallidos. Espera ${lockRemainingSec} s antes de reintentar.`,
+      };
+    }
+
     const users = await this.loadUsers();
-    const user = users.find((u) => u.email === cleanEmail);
+    const userIndex = users.findIndex((u) => u.email === cleanEmail);
+    const user = userIndex >= 0 ? users[userIndex] : undefined;
     if (!user) {
-      return { ok: false, message: 'Correo o contraseña incorrectos.' };
+      return this.registerFailedAttempt(cleanEmail, nowMs);
     }
 
-    const computedHash = await this.hashPassword(password, user.salt);
-    if (computedHash !== user.passwordHash) {
-      return { ok: false, message: 'Correo o contraseña incorrectos.' };
+    const verified = await this.verifyPasswordAndUpgradeIfLegacy(users, userIndex, password);
+    if (!verified) {
+      return this.registerFailedAttempt(cleanEmail, nowMs);
     }
 
+    this.failedAttempts.delete(cleanEmail);
     const session = this.buildSession(user);
-    await this.storageService.setJson(SESSION_STORAGE_KEY, session);
+    await this.storageService.setEncryptedJson(SESSION_STORAGE_KEY, SESSION_CRYPTO_SCOPE, session);
     this.sessionSubject.next(session);
+    this.diagnostics.info('IPSS_AUTH', 'Sesión iniciada correctamente', { userId: user.id });
 
     return { ok: true, session };
   }
@@ -125,6 +164,73 @@ export class AuthService {
     await this.ensureInitialized();
     await this.storageService.remove(SESSION_STORAGE_KEY);
     this.sessionSubject.next(null);
+    this.diagnostics.info('IPSS_AUTH', 'Sesión cerrada limpiamente');
+  }
+
+  public getRemainingLockoutSeconds(email: string, nowMs: number = Date.now()): number {
+    const cleanEmail = email.trim().toLowerCase();
+    const state = this.failedAttempts.get(cleanEmail);
+    if (!state || state.lockedUntil <= nowMs) {
+      return 0;
+    }
+    return Math.ceil((state.lockedUntil - nowMs) / 1000);
+  }
+
+  private async verifyPasswordAndUpgradeIfLegacy(
+    users: UserAccount[],
+    userIndex: number,
+    password: string
+  ): Promise<boolean> {
+    const user = users[userIndex];
+    if (user.passwordHash.startsWith('pbkdf2$') || user.passwordHash.startsWith('fallback$')) {
+      const computed = await this.cryptoService.derivePasswordHash(password, user.salt);
+      return computed === user.passwordHash;
+    }
+
+    const legacyComputed = await this.cryptoService.deriveLegacySha256Hash(password, user.salt);
+    if (legacyComputed !== user.passwordHash) {
+      return false;
+    }
+
+    const upgradedSalt = this.generateRandomHex(16);
+    const upgradedHash = await this.cryptoService.derivePasswordHash(password, upgradedSalt);
+    const updatedUsers = [...users];
+    updatedUsers[userIndex] = {
+      ...user,
+      salt: upgradedSalt,
+      passwordHash: upgradedHash,
+    };
+    await this.storageService.setEncryptedJson(USERS_STORAGE_KEY, USERS_CRYPTO_SCOPE, updatedUsers);
+    this.diagnostics.info('IPSS_SEC', 'Credencial heredada EV2 migrada a PBKDF2-SHA256', {
+      userId: user.id,
+    });
+    return true;
+  }
+
+  private registerFailedAttempt(cleanEmail: string, nowMs: number): AuthResult {
+    const prev = this.failedAttempts.get(cleanEmail);
+    const baseCount = prev && prev.lockedUntil <= nowMs && prev.count >= MAX_FAILED_ATTEMPTS ? 0 : prev?.count ?? 0;
+    const nextCount = baseCount + 1;
+
+    if (nextCount >= MAX_FAILED_ATTEMPTS) {
+      this.failedAttempts.set(cleanEmail, {
+        count: nextCount,
+        lockedUntil: nowMs + LOCKOUT_DURATION_MS,
+      });
+      this.diagnostics.warn('IPSS_SEC', 'Cuenta bloqueada temporalmente tras intentos fallidos consecutivos', {
+        attempts: nextCount,
+      });
+      return {
+        ok: false,
+        message: `Demasiados intentos fallidos. Espera ${Math.ceil(LOCKOUT_DURATION_MS / 1000)} s antes de reintentar.`,
+      };
+    }
+
+    this.failedAttempts.set(cleanEmail, { count: nextCount, lockedUntil: 0 });
+    this.diagnostics.warn('IPSS_AUTH', 'Credenciales inválidas en intento de acceso', {
+      attempts: nextCount,
+    });
+    return { ok: false, message: 'Correo o contraseña incorrectos.' };
   }
 
   private async initialize(): Promise<void> {
@@ -133,7 +239,11 @@ export class AuthService {
       await this.seedDefaultUser();
     }
 
-    const storedSession = await this.storageService.getJson<UserSession | null>(SESSION_STORAGE_KEY, null);
+    const storedSession = await this.storageService.getEncryptedJson<UserSession | null>(
+      SESSION_STORAGE_KEY,
+      SESSION_CRYPTO_SCOPE,
+      null
+    );
     if (storedSession && typeof storedSession.userId === 'string' && typeof storedSession.email === 'string') {
       const currentUsers = await this.loadUsers();
       const matchingUser = currentUsers.find((u) => u.id === storedSession.userId);
@@ -149,7 +259,7 @@ export class AuthService {
 
   private async seedDefaultUser(): Promise<void> {
     const salt = 'ipss2026demo01';
-    const passwordHash = await this.hashPassword('Ipss2026!', salt);
+    const passwordHash = await this.cryptoService.derivePasswordHash('Ipss2026!', salt);
     const demoAccount: UserAccount = {
       id: 'demo-matias-ipss',
       fullName: 'Matías Pérez Huerta',
@@ -158,11 +268,15 @@ export class AuthService {
       salt,
       createdAt: new Date().toISOString(),
     };
-    await this.storageService.setJson(USERS_STORAGE_KEY, [demoAccount]);
+    await this.storageService.setEncryptedJson(USERS_STORAGE_KEY, USERS_CRYPTO_SCOPE, [demoAccount]);
   }
 
   private async loadUsers(): Promise<UserAccount[]> {
-    const parsed = await this.storageService.getJson<unknown>(USERS_STORAGE_KEY, []);
+    const parsed = await this.storageService.getEncryptedJson<unknown>(
+      USERS_STORAGE_KEY,
+      USERS_CRYPTO_SCOPE,
+      []
+    );
     if (!Array.isArray(parsed)) {
       return [];
     }
@@ -201,30 +315,5 @@ export class AuthService {
       return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
     }
     return `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`;
-  }
-
-  private async hashPassword(password: string, salt: string): Promise<string> {
-    const payload = `${salt}:${password}`;
-    if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
-      const encoded = new TextEncoder().encode(payload);
-      const buffer = await crypto.subtle.digest('SHA-256', encoded);
-      return Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('');
-    }
-
-    // Fallback determinista para entornos sin Web Crypto (p. ej. HTTP sin localhost en pruebas LAN).
-    return this.fallbackHash(payload);
-  }
-
-  private fallbackHash(input: string): string {
-    let h1 = 0xdeadbeef;
-    let h2 = 0x41c6ce57;
-    for (let i = 0; i < input.length; i++) {
-      const ch = input.charCodeAt(i);
-      h1 = Math.imul(h1 ^ ch, 2654435761);
-      h2 = Math.imul(h2 ^ ch, 1597334677);
-    }
-    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-    return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
   }
 }
